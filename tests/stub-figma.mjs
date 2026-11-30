@@ -1,4 +1,12 @@
 // Preloaded with `node --import` to replace the Figma API with canned responses.
+import sharp from 'sharp';
+
+const IMAGE_HOST = 'figma-images.example';
+// Frame A is 100x100 design units, exported at 2x.
+const framePng = await sharp({ create: { width: 200, height: 200, channels: 4, background: '#eeeeee' } })
+  .png()
+  .toBuffer();
+
 const json = (body) =>
   new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
 
@@ -75,7 +83,12 @@ function truncate({ children, ...node }, depth) {
 let lookupAttempts = 0;
 globalThis.fetch = async (input) => {
   const url = new URL(input);
-  const [, , , key, endpoint] = url.pathname.split('/');
+  if (url.host === IMAGE_HOST) return new Response(framePng, { headers: { 'content-type': 'image/png' } });
+  const [, , resource, key, endpoint] = url.pathname.split('/');
+  if (resource === 'images') {
+    const ids = url.searchParams.get('ids').split(',').map(decodeURIComponent);
+    return json({ images: Object.fromEntries(ids.map((id) => [id, `https://${IMAGE_HOST}/${id}.png`])) });
+  }
   const nested = key === 'LARGE' || key === 'DOWN';
   const currentPages =
     key === 'PARTIAL' || key === 'EMPTY_PARTIAL' ? partialPages : key === 'BUDGET' ? budgetPages : pages;
@@ -183,6 +196,26 @@ globalThis.fetch = async (input) => {
                     reactions: [{ emoji: ':white_check_mark:', user: { handle: 'grace' } }],
                     client_meta: { node_id: nested ? '3:3' : '2:2', node_offset: { x: 10, y: 10 } },
                   },
+                  ...(key === 'PINS'
+                    ? [
+                        {
+                          id: 'c2',
+                          order_id: '2',
+                          message: 'Centre pin',
+                          created_at: '2026-01-01T00:02:00Z',
+                          user: { handle: 'ada' },
+                          client_meta: { node_id: '2:2', node_offset: { x: 50, y: 50 } },
+                        },
+                        {
+                          id: 'c3',
+                          order_id: '3',
+                          message: 'Pin without a position',
+                          created_at: '2026-01-01T00:03:00Z',
+                          user: { handle: 'ada' },
+                          client_meta: { node_id: '2:2' },
+                        },
+                      ]
+                    : []),
                   ...(key === 'BRANCH' || nested
                     ? [
                         {

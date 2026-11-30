@@ -13,7 +13,8 @@
  *
  * Output: <page-name>-design-critique/ next to this script (or inside --out), holding <page-name>-figma-comments.json,
  * title.txt (the --name as given, else the page name; _2 uses it as the markdown heading)
- * and _frames/<n>-<slug>.png. _2-generate-design-critique.mjs adds the markdown to the same folder.
+ * and screens/<n>-<slug>.png, plus screens/clean/<n>-<slug>.png (the same frame without pins) and
+ * screens/pins.json (each pin's circle in PNG pixels). _2-generate-design-critique.mjs adds the markdown to the same folder.
  *
  * Notes:
  * - Token scopes: file_content:read and file_comments:read.
@@ -372,24 +373,33 @@ if (wantImages) {
   const PIN_SIZE = 28; // diameter in Figma design units; scaled with the export
   const PIN_COLOR = '#2EA5F7';
 
-  async function drawPins(png, frame) {
-    if (frame.pins.length === 0 || !frame.box) return png;
-    const { width, height } = await sharp(png).metadata();
+  /**
+   * Each pin's final circle in PNG pixels, clamped inside the frame. Shared by the circles drawn
+   * into the PNG and by screens/pins.json, which the desktop app draws over the clean PNG.
+   */
+  function pinGeometry(frame, width, height) {
+    if (!frame.box) return [];
     const ratio = width / frame.box.width; // actual export scale (Figma may downscale large frames)
     const d = PIN_SIZE * ratio;
     const r = d / 2;
     const stroke = Math.max(1, ratio);
-    const circles = frame.pins
-      .map(({ thread, x, y }) => {
-        const cx = Math.min(Math.max(x * ratio, r), width - r);
-        const cy = Math.min(Math.max(y * ratio, r), height - r);
-        const fontSize = d * (String(thread).length > 2 ? 0.38 : 0.48);
-        return (
-          `<circle cx="${cx}" cy="${cy}" r="${r - stroke / 2}" fill="${PIN_COLOR}" stroke="#fff" stroke-width="${stroke}"/>` +
-          `<text x="${cx}" y="${cy + fontSize * 0.35}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" ` +
-          `font-weight="700" font-size="${fontSize}" fill="#fff">${thread}</text>`
-        );
-      })
+    return frame.pins.map(({ thread, x, y }) => {
+      const cx = Math.min(Math.max(x * ratio, r), width - r);
+      const cy = Math.min(Math.max(y * ratio, r), height - r);
+      const fontSize = d * (String(thread).length > 2 ? 0.38 : 0.48);
+      return { number: String(thread), cx, cy, r: r - stroke / 2, stroke, fontSize, textY: cy + fontSize * 0.35 };
+    });
+  }
+
+  async function drawPins(png, pins, width, height) {
+    if (pins.length === 0) return png;
+    const circles = pins
+      .map(
+        ({ number, cx, cy, r, stroke, fontSize, textY }) =>
+          `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${PIN_COLOR}" stroke="#fff" stroke-width="${stroke}"/>` +
+          `<text x="${cx}" y="${textY}" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" ` +
+          `font-weight="700" font-size="${fontSize}" fill="#fff">${number}</text>`,
+      )
       .join('');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${circles}</svg>`;
     return sharp(png)
@@ -398,10 +408,12 @@ if (wantImages) {
       .toBuffer();
   }
 
-  const framesDir = join(runDir, '_frames');
-  mkdirSync(framesDir, { recursive: true });
+  const framesDir = join(runDir, 'screens');
+  const cleanDir = join(framesDir, 'clean');
+  mkdirSync(cleanDir, { recursive: true });
   const slug = slugify;
   const BATCH = 50;
+  const pinData = { version: 1, images: {} };
   let saved = 0;
 
   for (let i = 0; i < framesToExport.length; i += BATCH) {
@@ -419,11 +431,17 @@ if (wantImages) {
         console.error(`Download failed (${res.status}) for "${frame.label}"`);
         continue;
       }
-      const png = await drawPins(Buffer.from(await res.arrayBuffer()), frame);
-      writeFileSync(join(framesDir, `${slug(frame.label)}.png`), png);
+      const clean = Buffer.from(await res.arrayBuffer());
+      const { width, height } = await sharp(clean).metadata();
+      const pins = pinGeometry(frame, width, height);
+      const file = `${slug(frame.label)}.png`;
+      writeFileSync(join(cleanDir, file), clean);
+      writeFileSync(join(framesDir, file), await drawPins(clean, pins, width, height));
+      pinData.images[file] = { width, height, pins };
       saved++;
     }
   }
+  writeFileSync(join(framesDir, 'pins.json'), `${JSON.stringify(pinData, null, '\t')}\n`);
   console.log(`Saved ${saved}/${framesToExport.length} PNGs to ${framesDir}`);
 }
 

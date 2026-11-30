@@ -45,8 +45,8 @@ function makeRun(parent, name, { frames = false, message = 'Make this bigger', a
     JSON.stringify([comment(message)]),
   );
   if (frames) {
-    mkdirSync(join(dir, '_frames'));
-    writeFileSync(join(dir, '_frames', '1-frame-a.png'), '');
+    mkdirSync(join(dir, 'screens'));
+    writeFileSync(join(dir, 'screens', '1-frame-a.png'), '');
   }
   const when = new Date(Date.now() - ageSeconds * 1000);
   utimesSync(dir, when, when);
@@ -93,7 +93,7 @@ test('default: looks next to the script', () => {
   assert.ok(existsSync(join(dir, 'home-design-critique', 'home-design-critique.md')));
 });
 
-test('a run folder without _frames lists every comment under General comments', () => {
+test('a run folder without screens lists every comment under General comments', () => {
   const dir = makeRun(tempDir(), 'noimg-design-critique');
   const result = run(script, [dir]);
   assert.equal(result.status, 0, result.stderr);
@@ -102,12 +102,12 @@ test('a run folder without _frames lists every comment under General comments', 
   assert.doesNotMatch(md, /<img/);
 });
 
-test('a run folder with _frames still places comments under their image', () => {
+test('a run folder with screens still places comments under their image', () => {
   const dir = makeRun(tempDir(), 'img-design-critique', { frames: true });
   const result = run(script, [dir]);
   assert.equal(result.status, 0, result.stderr);
   const md = readFileSync(join(dir, 'img-design-critique.md'), 'utf8');
-  assert.match(md, /<img src="\.\/_frames\/1-frame-a\.png"/);
+  assert.match(md, /<img src="\.\/screens\/1-frame-a\.png"/);
   assert.doesNotMatch(md, /General comments/);
 });
 
@@ -156,7 +156,7 @@ test('partial warning survives generation with or without images and renders lay
     assert.match(markdown, /Unreadable branches/);
     assert.match(markdown, /Not examined/);
     assert.ok(markdown.includes('``<img src=x onerror=alert(1)> ` layer``'));
-    if (frames) assert.match(markdown, /<img src="\.\/_frames\/1-frame-a\.png"/);
+    if (frames) assert.match(markdown, /<img src="\.\/screens\/1-frame-a\.png"/);
     else assert.match(markdown, /## General comments/);
   }
 });

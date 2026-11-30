@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { handleCritiqueClick, renderCritique, threadLink } from './render.js';
+import { MIN_PIN_PX, fitPins, handleCritiqueClick, renderCritique, threadLink } from './render.js';
 
 const toUrl = (path) => `asset://localhost/${encodeURIComponent(path)}`;
 const render = (markdown) => renderCritique(markdown, { runDir: '/data/runs/home-design-critique', toUrl });
@@ -15,7 +15,7 @@ describe('renderCritique', () => {
       [
         '# Design critique',
         '',
-        '<a href="./_frames/1-frame-a.png"><img src="./_frames/1-frame-a.png" alt="Frame 1" style="max-width: 400px;"></a>',
+        '<a href="./screens/1-frame-a.png"><img src="./screens/1-frame-a.png" alt="Frame 1" style="max-width: 400px;"></a>',
         '',
         '- [ ] **1**: Make this bigger [Resolved]',
       ].join('\n'),
@@ -25,16 +25,16 @@ describe('renderCritique', () => {
     expect(content.querySelector('li').textContent).toContain('Make this bigger [Resolved]');
     expect(content.querySelector('input[type=checkbox]')).toBeTruthy();
     const image = content.querySelector('img');
-    expect(image.getAttribute('src')).toBe(toUrl('/data/runs/home-design-critique/_frames/1-frame-a.png'));
+    expect(image.getAttribute('src')).toBe(toUrl('/data/runs/home-design-critique/screens/clean/1-frame-a.png'));
     expect(image.hasAttribute('style')).toBe(false);
     expect(content.querySelector('a')).toBeNull();
-    expect(image.parentElement.matches('button.image-zoom[type=button]')).toBe(true);
-    expect(image.parentElement.getAttribute('aria-label')).toBe('View Frame 1 full size');
+    expect(image.parentElement.matches('button.image-zoom[type=button] > span.frame-image')).toBe(true);
+    expect(image.closest('button').getAttribute('aria-label')).toBe('View Frame 1 full size');
   });
 
   test('a linked image stays a link instead of becoming a zoom button', () => {
-    const content = dom(render('[![Frame 1](./_frames/1-a.png)](https://www.figma.com/design/x)'));
-    expect(content.querySelector('img').parentElement.getAttribute('href')).toBe('https://www.figma.com/design/x');
+    const content = dom(render('[![Frame 1](./screens/1-a.png)](https://www.figma.com/design/x)'));
+    expect(content.querySelector('img').closest('a').getAttribute('href')).toBe('https://www.figma.com/design/x');
     expect(content.querySelector('.image-zoom')).toBeNull();
   });
 
@@ -43,9 +43,9 @@ describe('renderCritique', () => {
       render(
         [
           '# Design critique',
-          '[![Frame 1](./_frames/1-a.png)](https://www.figma.com/design/x)',
+          '[![Frame 1](./screens/1-a.png)](https://www.figma.com/design/x)',
           '- [ ] **1**: First',
-          '![Frame 2](./_frames/2-b.png)',
+          '![Frame 2](./screens/2-b.png)',
           '## General comments',
           '- [ ] **2**: Second',
         ].join('\n\n'),
@@ -64,7 +64,7 @@ describe('renderCritique', () => {
       [
         '- [ ] **1**: <script>window.__pwned = true</script>hello',
         '',
-        '<img src="./_frames/1-a.png" onerror="window.__pwned = true">',
+        '<img src="./screens/1-a.png" onerror="window.__pwned = true">',
         '',
         '<div onclick="window.__pwned = true"><iframe src="https://evil.example"></iframe>text</div>',
         '',
@@ -83,12 +83,13 @@ describe('renderCritique', () => {
         '![scheme-relative](//evil.example/x.png)',
         '<img src="data:image/png;base64,AAAA">',
         '<img src="file:///etc/passwd">',
-        '<img src="./_frames/../../secret.png">',
-        '<img src="./_frames/ok.png">',
+        '<img src="./screens/../../secret.png">',
+        '<img src="./_frames/old.png">',
+        '<img src="./screens/ok.png">',
       ].join('\n\n'),
     );
     const sources = [...dom(html).querySelectorAll('img')].map((image) => image.getAttribute('src'));
-    expect(sources).toEqual([toUrl('/data/runs/home-design-critique/_frames/ok.png')]);
+    expect(sources).toEqual([toUrl('/data/runs/home-design-critique/screens/clean/ok.png')]);
   });
 
   test('only http(s) links keep their href', () => {
@@ -102,6 +103,114 @@ describe('renderCritique', () => {
     const content = dom(render('<input type="checkbox">\n\n<input type="text" value="editable">'));
     expect(content.querySelector('input[type=checkbox]').disabled).toBe(true);
     expect(content.querySelector('input[type=text]')).toBeNull();
+  });
+});
+
+describe('pin overlay', () => {
+  const pin = (number, cx, cy) => ({ number, cx, cy, r: 27, stroke: 2, fontSize: 26.88, textY: cy + 9.408 });
+  const pins = { images: { '1-a.png': { width: 200, height: 100, pins: [pin('1', 28, 28), pin('12', 100, 50)] } } };
+  const withPins = (markdown, data = pins) =>
+    dom(renderCritique(markdown, { runDir: '/data/runs/home-design-critique', toUrl, pins: data }));
+  const circles = (svg) =>
+    [...svg.querySelectorAll('circle')].map((circle, i) => ({
+      cx: circle.getAttribute('cx'),
+      cy: circle.getAttribute('cy'),
+      r: circle.getAttribute('r'),
+      fill: circle.getAttribute('fill'),
+      stroke: circle.getAttribute('stroke'),
+      strokeWidth: circle.getAttribute('stroke-width'),
+      number: svg.querySelectorAll('text')[i].textContent,
+      textY: svg.querySelectorAll('text')[i].getAttribute('y'),
+    }));
+
+  test('draws each pin over the clean image with the geometry from the pin data', () => {
+    const content = withPins('![Frame 1](./screens/1-a.png)');
+    const wrapper = content.querySelector('.frame-image');
+    expect(wrapper.querySelector('img').getAttribute('src')).toBe(
+      toUrl('/data/runs/home-design-critique/screens/clean/1-a.png'),
+    );
+    const svg = wrapper.querySelector('svg.pin-overlay');
+    expect(svg.getAttribute('viewBox')).toBe('0 0 200 100');
+    expect(svg.getAttribute('aria-hidden')).toBe('true');
+    const common = { r: '27', fill: '#2EA5F7', stroke: '#fff', strokeWidth: '2' };
+    expect(circles(svg)).toEqual([
+      { cx: '28', cy: '28', ...common, number: '1', textY: String(28 + 9.408) },
+      { cx: '100', cy: '50', ...common, number: '12', textY: String(50 + 9.408) },
+    ]);
+    expect(svg.querySelector('text').getAttribute('font-size')).toBe('26.88');
+  });
+
+  test('an image without pin data, or a run without any, is shown clean with no overlay', () => {
+    for (const data of [pins, null, undefined]) {
+      const content = withPins('![Frame 2](./screens/2-b.png)', data);
+      expect(content.querySelector('img').getAttribute('src')).toBe(
+        toUrl('/data/runs/home-design-critique/screens/clean/2-b.png'),
+      );
+      expect(content.querySelector('svg')).toBeNull();
+    }
+  });
+
+  test('pins with markup or invalid values are skipped and nothing from them becomes markup', () => {
+    const hostile = {
+      images: {
+        '1-a.png': {
+          width: 200,
+          height: 100,
+          pins: [
+            pin('<img src=x onerror="window.__pwned = true">', 10, 10),
+            { ...pin('2', 10, 10), cx: '10" onload="window.__pwned = true' },
+            pin('3', 50, 50),
+          ],
+        },
+      },
+    };
+    const content = withPins('![Frame 1](./screens/1-a.png)', hostile);
+    expect(content.querySelectorAll('img')).toHaveLength(1);
+    expect([...content.querySelectorAll('text')].map((text) => text.textContent)).toEqual(['3']);
+    expect(content.querySelector('[onerror], [onload]')).toBeNull();
+    expect(globalThis.__pwned).toBeUndefined();
+  });
+
+  test('pins never shrink below the minimum on-screen size and keep their centre', () => {
+    const wide = {
+      images: { '1-a.png': { width: 2000, height: 1000, pins: [pin('1', 1000, 500), pin('2', 28, 28)] } },
+    };
+    const wrapper = withPins('![Frame 1](./screens/1-a.png)', wide).querySelector('.frame-image');
+    const shownAt = (px) => {
+      Object.defineProperty(wrapper, 'clientWidth', { configurable: true, value: px });
+      fitPins(wrapper);
+      return [...wrapper.querySelectorAll('circle')].map((circle) => ({
+        cx: Number(circle.getAttribute('cx')),
+        cy: Number(circle.getAttribute('cy')),
+        // On-screen diameter including the outline.
+        shown: ((2 * Number(circle.getAttribute('r')) + Number(circle.getAttribute('stroke-width'))) * px) / 2000,
+        fontSize: Number(wrapper.querySelectorAll('text')[0].getAttribute('font-size')),
+      }));
+    };
+
+    // At 500px wide a 56px pin would be 14px, so it is enlarged to the minimum.
+    const [centre, corner] = shownAt(500);
+    expect(centre).toMatchObject({ cx: 1000, cy: 500 });
+    expect(centre.shown).toBeCloseTo(MIN_PIN_PX);
+    expect(centre.fontSize).toBeCloseTo((26.88 * MIN_PIN_PX) / 14);
+    // The enlarged corner pin is pulled back inside the image.
+    const outer = (28 * MIN_PIN_PX) / 14;
+    expect(corner.cx).toBeCloseTo(outer);
+    expect(corner.cy).toBeCloseTo(outer);
+
+    // Shown at full size, the pins return to their exported size.
+    const [full] = shownAt(2000);
+    expect(full).toMatchObject({ cx: 1000, cy: 500, shown: 56, fontSize: 26.88 });
+  });
+
+  test('SVG in the Markdown itself is still removed', () => {
+    const content = withPins(
+      '<svg><circle r="5"/><script>window.__pwned = true</script></svg>\n\n![Frame 1](./screens/1-a.png)',
+    );
+    expect(content.querySelectorAll('svg')).toHaveLength(1);
+    expect(content.querySelector('svg').closest('.frame-image')).toBeTruthy();
+    expect(content.querySelectorAll('circle')).toHaveLength(2);
+    expect(globalThis.__pwned).toBeUndefined();
   });
 });
 
@@ -144,13 +253,14 @@ describe('handleCritiqueClick', () => {
 
   test('clicking a zoom button opens that image and does not open a link', () => {
     const host = document.createElement('div');
-    host.innerHTML = '<button class="image-zoom"><img src="asset://frame.png" alt="Frame 1"></button>';
+    host.innerHTML =
+      '<button class="image-zoom"><span class="frame-image"><img src="asset://frame.png" alt="Frame 1"><svg class="pin-overlay"></svg></span></button>';
     const openExternal = vi.fn();
     const openImage = vi.fn();
     host.addEventListener('click', (e) => handleCritiqueClick(e, openExternal, openImage));
     host.querySelector('img').click();
     expect(openImage).toHaveBeenCalledWith({
-      src: 'asset://frame.png',
+      html: host.querySelector('.frame-image').outerHTML,
       alt: 'Frame 1',
       opener: host.querySelector('button'),
     });

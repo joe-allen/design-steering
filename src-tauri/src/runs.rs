@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -96,6 +97,118 @@ fn read_source(run_dir: &Path) -> Option<RunSource> {
     serde_json::from_str(&fs::read_to_string(run_dir.join(SOURCE_FILE)).ok()?).ok()
 }
 
+pub const PINS_FILE: &str = "screens/pins.json";
+const PINS_MAX_BYTES: u64 = 1024 * 1024;
+
+/// One pin circle in the frame PNG's pixels, as drawn into the exported image.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Pin {
+    pub number: String,
+    pub cx: f64,
+    pub cy: f64,
+    pub r: f64,
+    pub stroke: f64,
+    pub font_size: f64,
+    pub text_y: f64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct PinImage {
+    pub width: u32,
+    pub height: u32,
+    pub pins: Vec<Pin>,
+}
+
+/// Pin circles per frame image, keyed by the image's file name in `screens/`.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct PinData {
+    pub images: BTreeMap<String, PinImage>,
+}
+
+#[derive(Deserialize)]
+struct RawPinData {
+    version: u32,
+    images: BTreeMap<String, RawPinImage>,
+}
+
+#[derive(Deserialize)]
+struct RawPinImage {
+    width: u32,
+    height: u32,
+    pins: Vec<serde_json::Value>,
+}
+
+/// Same names the viewer accepts as frame images: `[A-Za-z0-9_-][A-Za-z0-9._-]*.png`.
+fn is_frame_file(name: &str) -> bool {
+    let mut chars = name.chars();
+    name.len() > 4
+        && name[name.len() - 4..].eq_ignore_ascii_case(".png")
+        && chars
+            .next()
+            .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        && name[..name.len() - 4]
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+fn is_valid_pin(pin: &Pin) -> bool {
+    let positive = |value: f64| value.is_finite() && value > 0.0;
+    let number_ok = !pin.number.is_empty()
+        && pin.number.len() <= 6
+        && !pin.number.starts_with('0')
+        && pin.number.chars().all(|c| c.is_ascii_digit());
+    number_ok
+        && pin.cx.is_finite()
+        && pin.cx >= 0.0
+        && pin.cy.is_finite()
+        && pin.cy >= 0.0
+        && positive(pin.r)
+        && positive(pin.stroke)
+        && positive(pin.font_size)
+        && pin.text_y.is_finite()
+}
+
+/// Reads the app's pin overlay data. Anything unreadable gives `None` (images show without
+/// circles); invalid images and pins are dropped so the rest still draw.
+fn read_pins(run_dir: &Path) -> Option<PinData> {
+    let mut text = String::new();
+    fs::File::open(run_dir.join(PINS_FILE))
+        .ok()?
+        .take(PINS_MAX_BYTES + 1)
+        .read_to_string(&mut text)
+        .ok()?;
+    if text.len() as u64 > PINS_MAX_BYTES {
+        return None;
+    }
+    let raw: RawPinData = serde_json::from_str(&text).ok()?;
+    if raw.version != 1 {
+        return None;
+    }
+    let images = raw
+        .images
+        .into_iter()
+        .filter(|(name, image)| is_frame_file(name) && image.width > 0 && image.height > 0)
+        .map(|(name, image)| {
+            let pins = image
+                .pins
+                .into_iter()
+                .filter_map(|value| serde_json::from_value::<Pin>(value).ok())
+                .filter(is_valid_pin)
+                .collect();
+            (
+                name,
+                PinImage {
+                    width: image.width,
+                    height: image.height,
+                    pins,
+                },
+            )
+        })
+        .collect();
+    Some(PinData { images })
+}
+
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct RunSummary {
@@ -118,6 +231,8 @@ pub struct RunContent {
     pub source: Option<RunSource>,
     pub partial: bool,
     pub partial_report: Option<PartialReport>,
+    /// Pin circles for the app's overlay; `None` when `screens/pins.json` is missing or unreadable.
+    pub pins: Option<PinData>,
 }
 
 /// `<name>-design-critique` or `<name>-design-critique-<n>` with only letters, digits and dashes.
@@ -200,6 +315,7 @@ pub fn read_run_in(runs_dir: &Path, id: &str) -> Result<RunContent, String> {
         source: read_source(&dir),
         partial: partial_report.is_some(),
         partial_report,
+        pins: read_pins(&dir),
     })
 }
 
@@ -258,7 +374,7 @@ fn copy_snapshot(from: &Path, to: &Path, id: &str) -> io::Result<()> {
         let Some(name) = name.to_str() else {
             continue;
         };
-        if kind.is_dir() && name == "_frames" {
+        if kind.is_dir() && name == "screens" {
             let target = to.join(name);
             fs::create_dir(&target)?;
             for frame in fs::read_dir(entry.path())? {
@@ -326,8 +442,8 @@ mod tests {
 
     fn make_run(runs: &Path, id: &str, age_secs: u64, complete: bool) {
         let dir = runs.join(id);
-        fs::create_dir_all(dir.join("_frames")).unwrap();
-        fs::write(dir.join("_frames/1-a.png"), b"png").unwrap();
+        fs::create_dir_all(dir.join("screens")).unwrap();
+        fs::write(dir.join("screens/1-a.png"), b"png").unwrap();
         fs::write(dir.join("x-figma-comments.json"), b"[]").unwrap();
         if complete {
             let path = dir.join(format!("{id}.md"));
@@ -494,18 +610,18 @@ mod tests {
         )
         .unwrap();
         fs::write(source_dir.join(".outbox-1.tmp"), "private").unwrap();
-        fs::write(source_dir.join("_frames/private.txt"), "private").unwrap();
+        fs::write(source_dir.join("screens/private.txt"), "private").unwrap();
 
         let first = copy_run_to(&runs, "home-design-critique", &dest).unwrap();
         assert_eq!(first, dest.join("home-design-critique"));
-        assert!(first.join("_frames/1-a.png").is_file());
+        assert!(first.join("screens/1-a.png").is_file());
         assert!(first.join("home-design-critique.md").is_file());
         assert!(first.join("x-figma-comments.json").is_file());
         assert_eq!(fs::read_to_string(first.join("title.txt")).unwrap(), "Home");
         assert!(first.join(SOURCE_FILE).is_file());
         assert!(!first.join("outbox.json").exists());
         assert!(!first.join(".outbox-1.tmp").exists());
-        assert!(!first.join("_frames/private.txt").exists());
+        assert!(!first.join("screens/private.txt").exists());
 
         fs::write(first.join("marker"), b"keep").unwrap();
         let second = copy_run_to(&runs, "home-design-critique", &dest).unwrap();
@@ -575,6 +691,115 @@ mod tests {
         );
         assert_eq!(list_runs_in(&runs).len(), 1);
         let _ = fs::remove_dir_all(&runs);
+    }
+
+    fn pin_json(number: &str, cx: &str) -> String {
+        format!(
+            r#"{{"number":{number},"cx":{cx},"cy":28,"r":27,"stroke":2,"fontSize":26.88,"textY":37.4}}"#
+        )
+    }
+
+    #[test]
+    fn read_run_returns_pins_and_drops_invalid_images_and_pins() {
+        let runs = temp_dir("pins");
+        make_run(&runs, "a-design-critique", 1, true);
+        let pins = [
+            pin_json(r#""1""#, "28"),
+            pin_json(r#""abc""#, "28"),
+            pin_json(r#""01""#, "28"),
+            pin_json("2", "28"),
+            pin_json(r#""3""#, r#""x""#),
+            pin_json(r#""4""#, "-1"),
+        ]
+        .join(",");
+        let image = |pins: &str| format!(r#"{{"width":200,"height":200,"pins":[{pins}]}}"#);
+        fs::write(
+            runs.join("a-design-critique").join(PINS_FILE),
+            format!(
+                r#"{{"version":1,"images":{{"1-a.png":{},"../x.png":{},"1-b.jpg":{},"2-c.png":{{"width":0,"height":200,"pins":[]}}}}}}"#,
+                image(&pins),
+                image(&pin_json(r#""1""#, "28")),
+                image(&pin_json(r#""1""#, "28"))
+            ),
+        )
+        .unwrap();
+
+        let data = read_run_in(&runs, "a-design-critique")
+            .unwrap()
+            .pins
+            .unwrap();
+        assert_eq!(data.images.keys().collect::<Vec<_>>(), ["1-a.png"]);
+        let image = &data.images["1-a.png"];
+        assert_eq!((image.width, image.height), (200, 200));
+        assert_eq!(
+            image.pins,
+            [Pin {
+                number: "1".into(),
+                cx: 28.0,
+                cy: 28.0,
+                r: 27.0,
+                stroke: 2.0,
+                font_size: 26.88,
+                text_y: 37.4,
+            }]
+        );
+        let json = serde_json::to_string(&data).unwrap();
+        assert!(
+            json.contains("\"fontSize\"") && json.contains("\"textY\""),
+            "{json}"
+        );
+        let _ = fs::remove_dir_all(&runs);
+    }
+
+    #[test]
+    fn unreadable_pin_data_still_opens_the_run_without_pins() {
+        let runs = temp_dir("pins-unreadable");
+        make_run(&runs, "a-design-critique", 1, true);
+        let path = runs.join("a-design-critique").join(PINS_FILE);
+        assert_eq!(read_run_in(&runs, "a-design-critique").unwrap().pins, None);
+        let valid = format!(
+            r#"{{"version":1,"images":{{"1-a.png":{{"width":200,"height":200,"pins":[{}]}}}}}}"#,
+            pin_json(r#""1""#, "28")
+        );
+        let cases = [
+            "{not json".to_string(),
+            valid.replace(r#""cx":28"#, r#""cx":1e400"#),
+            valid.replace(r#""version":1"#, r#""version":2"#),
+            format!("{valid}{}", " ".repeat(PINS_MAX_BYTES as usize)),
+        ];
+        for text in cases {
+            fs::write(&path, &text).unwrap();
+            let content = read_run_in(&runs, "a-design-critique").unwrap();
+            assert_eq!(content.pins, None, "{}", &text[..text.len().min(80)]);
+        }
+        fs::write(&path, &valid).unwrap();
+        assert!(read_run_in(&runs, "a-design-critique")
+            .unwrap()
+            .pins
+            .is_some());
+        let _ = fs::remove_dir_all(&runs);
+    }
+
+    #[test]
+    fn download_leaves_out_the_clean_images_and_pin_data() {
+        let runs = temp_dir("copy-overlay");
+        let dest = temp_dir("copy-overlay-dest");
+        make_run(&runs, "a-design-critique", 1, true);
+        let screens = runs.join("a-design-critique/screens");
+        fs::create_dir_all(screens.join("clean")).unwrap();
+        fs::write(screens.join("clean/1-a.png"), b"clean").unwrap();
+        fs::write(screens.join("pins.json"), r#"{"version":1,"images":{}}"#).unwrap();
+
+        let copy = copy_run_to(&runs, "a-design-critique", &dest).unwrap();
+        let mut copied: Vec<_> = fs::read_dir(copy.join("screens"))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        copied.sort();
+        assert_eq!(copied, ["1-a.png"]);
+        assert_eq!(fs::read(copy.join("screens/1-a.png")).unwrap(), b"png");
+        let _ = fs::remove_dir_all(&runs);
+        let _ = fs::remove_dir_all(&dest);
     }
 
     #[test]
@@ -699,7 +924,7 @@ mod tests {
         make_run(&runs, "stuck-design-critique", 2, true);
         make_run(&runs, "z-design-critique", 3, true);
         // A folder that cannot be emptied: its parent directory is read-only.
-        let frames = runs.join("stuck-design-critique/_frames");
+        let frames = runs.join("stuck-design-critique/screens");
         fs::set_permissions(&frames, fs::Permissions::from_mode(0o555)).unwrap();
 
         let error = delete_all_runs_in(&runs).unwrap_err();

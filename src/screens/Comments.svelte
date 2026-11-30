@@ -155,7 +155,7 @@
     {#if showForm}
       <form class="center page-form" onsubmit={(event) => (event.preventDefault(), getComments())}>
         <label>
-          <span>Figma Page URL</span>
+          <span>Page URL (Figma)</span>
           <input
             type="text"
             bind:value={session.draft.pageUrl}
@@ -167,8 +167,16 @@
           {/if}
         </label>
         <label>
-          <span>Run name (optional)</span>
-          <input type="text" bind:value={session.draft.runName} placeholder="Defaults to the Figma page name" />
+          <span>Page name</span>
+          <input
+            type="text"
+            bind:value={session.draft.runName}
+            autocapitalize="none"
+            autocorrect="off"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Defaults to Figma's page name"
+          />
         </label>
         <button type="submit" class="action" disabled={Boolean(session.pendingCandidate)}>Get comments</button>
       </form>
@@ -353,6 +361,7 @@
           <Critique
             markdown={session.run.markdown}
             runDir={session.run.dir}
+            pins={session.run.pins}
             layout={session.critiqueLayout}
             threadInfo={session.threadInfo}
             outbox={session.outbox}

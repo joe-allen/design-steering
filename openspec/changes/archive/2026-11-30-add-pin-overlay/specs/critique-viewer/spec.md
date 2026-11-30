@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Pin overlay on frame images
-The Comments screen SHALL show each frame image as the run's clean PNG with its numbered pin circles drawn over it from the run's pin data. Each circle SHALL have the same colour, white outline and number as the circle in the image with pins drawn in, and the same position and size relative to the image, at any displayed size. The full-size image viewer SHALL show the same circles.
+The Comments screen SHALL show each frame image as the run's clean PNG with its numbered pin circles drawn over it from the run's pin data. Each circle SHALL have the same colour, white outline, number and centre as the circle in the image with pins drawn in, and the same size relative to the image, except that it SHALL never be shown smaller than 32px across (outline included). The full-size image viewer SHALL show the same circles.
 
 #### Scenario: Pins match the image with pins drawn in
 - **GIVEN** a run whose frame has pins 1 and 2, including one near the frame's edge
@@ -13,6 +13,11 @@ The Comments screen SHALL show each frame image as the run's clean PNG with its 
 #### Scenario: Image shown at a different size
 - **WHEN** the window is resized or the layout switches between one and two columns
 - **THEN** the circles scale with the image and stay over the same points of the design
+
+#### Scenario: Large frame shown small
+- **GIVEN** a frame whose exported circles would be shown less than 32px across at the current display size
+- **WHEN** the critique or the full-size viewer is shown
+- **THEN** each circle and its number are enlarged to 32px across on screen, centred on the same point and kept inside the image, while the exported PNGs are unchanged
 
 #### Scenario: Full-size viewer
 - **WHEN** the user opens a frame image in the full-size viewer

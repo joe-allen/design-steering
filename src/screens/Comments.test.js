@@ -133,8 +133,8 @@ const expectUnlocked = () => {
   expect(button('Lock critique')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Unlock critique' })).toBeNull();
 };
-const urlInput = () => screen.getByLabelText(/Figma Page URL/);
-const nameInput = () => screen.getByLabelText(/Run name/);
+const urlInput = () => screen.getByLabelText(/Page URL \(Figma\)/);
+const nameInput = () => screen.getByLabelText(/Page name/);
 
 describe('page input form', () => {
   test('first launch shows the form with Get comments and no Back control', () => {
@@ -192,7 +192,7 @@ describe('page input form', () => {
     await screen.findByText(/Page: "Home"/);
     expect(screen.getByRole('status').textContent).toContain('Fetching comments from Figma');
     expect(screen.queryByRole('button', { name: 'Get comments' })).toBeNull();
-    expect(screen.queryByLabelText(/Figma Page URL/)).toBeNull();
+    expect(screen.queryByLabelText(/Page URL \(Figma\)/)).toBeNull();
     expect(vi.mocked(startRun).mock.calls[0][0]).toMatchObject({
       token: 'figd_secret',
       pageUrl: PAGE_A,
@@ -383,7 +383,7 @@ describe('image viewer', () => {
   test.each(['click', 'cancel'])('closing via %s resumes tab order at the clicked image', async (dismiss) => {
     session.run = {
       ...RUN,
-      markdown: ['First', 'Second', 'Third'].map((name, i) => `![${name}](./_frames/${i + 1}-frame.png)`).join('\n\n'),
+      markdown: ['First', 'Second', 'Third'].map((name, i) => `![${name}](./screens/${i + 1}-frame.png)`).join('\n\n'),
     };
     render(Comments);
     const first = button('View First full size');
@@ -408,6 +408,26 @@ describe('image viewer', () => {
     expect(document.activeElement).toBe(opener);
     await userEvent.tab({ shift: true });
     expect(document.activeElement).toBe(first);
+  });
+
+  test('the full-size viewer shows the same numbered pin circles as the critique', async () => {
+    const pin = { number: '7', cx: 40, cy: 30, r: 27, stroke: 2, fontSize: 26.88, textY: 39.4 };
+    session.run = {
+      ...RUN,
+      markdown: '![Home](./screens/1-home.png)',
+      pins: { images: { '1-home.png': { width: 200, height: 100, pins: [pin] } } },
+    };
+    const { container } = render(Comments);
+    const inline = container.querySelector('.critique svg.pin-overlay');
+    expect(inline.querySelector('text').textContent).toBe('7');
+
+    await fireEvent.click(within(button('View Home full size')).getByRole('img'));
+    const viewer = screen.getByRole('dialog', { name: 'Home' });
+    const overlay = viewer.querySelector('.frame-image > svg.pin-overlay');
+    expect(overlay.getAttribute('viewBox')).toBe('0 0 200 100');
+    expect(overlay.querySelector('circle').getAttribute('cx')).toBe('40');
+    expect(overlay.querySelector('text').textContent).toBe('7');
+    expect(within(viewer).getByRole('img').getAttribute('src')).toContain('screens%2Fclean%2F1-home.png');
   });
 });
 
@@ -636,7 +656,7 @@ describe('download', () => {
     test('opens locked and preserves frame, author, reply, and resolved presentation in both layouts', async () => {
       const markdown = [
         '# Design critique',
-        '![Frame 1](./_frames/1-home.png)',
+        '![Frame 1](./screens/1-home.png)',
         '- [ ] **[1](https://www.figma.com/file/A?node-id=1-1#root-1)**: First thread (ada)',
         '  - A posted reply (grace) [Resolved]',
         '- [x] **[2](https://www.figma.com/file/A?node-id=1-1#root-2)**: Second thread (grace)',
@@ -678,7 +698,7 @@ describe('download', () => {
         '',
         'Background paragraph.',
         '',
-        '![Frame 1](./_frames/1-home.png)',
+        '![Frame 1](./screens/1-home.png)',
         '',
         '- [ ] **[1](https://www.figma.com/file/A?node-id=1-1#root-1)**: First paragraph',
         '',
@@ -760,7 +780,7 @@ describe('download', () => {
       const markdown = [
         '# Design critique',
         '',
-        '![Frame 1](./_frames/2-other.png)',
+        '![Frame 1](./screens/2-other.png)',
         '',
         '- [ ] **[1](https://www.figma.com/file/A?node-id=1-1#root-1)**: First thread',
       ].join('\n');

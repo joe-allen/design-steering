@@ -7,7 +7,7 @@ The fetch script works out each pin's position in its top-level frame and then `
 ## Goals / Non-Goals
 
 **Goals:**
-- Circles in the app that match the `sharp` output exactly, coming from one calculation shared by both.
+- Circles in the app that match the `sharp` output exactly, coming from one calculation shared by both, except where they are enlarged to stay legible.
 - Pin data that is validated before it reaches the DOM and can never insert markup.
 - No change to how exports are copied beyond the folder rename.
 
@@ -36,6 +36,9 @@ The app sets its SVG `viewBox` to `0 0 width height` and draws from these values
 
 ### Overlay built with DOM APIs after sanitizing
 `sanitize` rewrites each allowed image to `screens/clean/<file>` and records its filename (it already has an `onFrame` hook). After sanitizing, `zoomableImages` wraps each image in `span.frame-image`, which is relatively positioned and sized to the image. When `pins.images[file]` exists, it appends an `<svg aria-hidden="true">` built with `createElementNS` and `textContent`, placed absolutely over the image. Pin data never passes through `innerHTML` or DOMPurify. SVG stays out of DOMPurify's allowed tags, so the Markdown still cannot contain SVG. The colour (`#2EA5F7`), white outline and font stack match the script's. *Alternative:* absolutely positioned `div`s with percentage offsets. That needs container-query units for the font size and is harder to make exact.
+
+### Minimum on-screen pin size
+On large frames scaled down to fit, the exported circle can be too small to read. Each pin is a `g.pin` holding its exported geometry in `data-pin`. `fitPins` scales a pin's radius, outline, font size and baseline so it is at least 32px across at the wrapper's current width, then clamps the centre inside the image as the script does. `watchPins` (a `ResizeObserver` plus a `MutationObserver` for re-rendered blocks) runs it for the critique and the viewer. It works from `data-pin` each time, so sizes never compound. *Alternative:* per-pin `style` with `max(32px, …%)`. The production CSP (`style-src 'self'`) blocks style attributes in rendered HTML, so it would work in dev and fail in the installed app. Setting SVG attributes from script is not affected by the CSP.
 
 ### Full-size viewer reuses the overlay
 `handleCritiqueClick` passes the opener's `span.frame-image` markup (its image and overlay) instead of just `src`/`alt`. The dialog renders that markup, which the app built itself, so the viewer shows the same circles. The viewer's size limits move from the `img` to the wrapper so the SVG keeps covering the image box exactly.

@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import pkg from '../../package.json';
 import { disk } from '../test/fake-store.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('../test/fake-store.js'));
@@ -20,6 +21,11 @@ const renderLoaded = async () => {
 };
 
 describe('Settings screen', () => {
+  test('the footer shows the app version from package.json', async () => {
+    await renderLoaded();
+    expect(screen.getByText(`v${pkg.version}`)).toBeTruthy();
+  });
+
   test('first launch shows an empty token and Node path, images on, author off, a masked token field, and no page or run name fields', async () => {
     const token = await renderLoaded();
     expect(token.value).toBe('');

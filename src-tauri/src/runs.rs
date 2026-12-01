@@ -14,6 +14,9 @@ pub const SOURCE_FILE: &str = "source.json";
 pub struct RunSource {
     pub page_url: String,
     pub run_name: String,
+    /// The critique's heading. Only the generate script reads it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -86,6 +89,7 @@ pub fn read_partial_report(run_dir: &Path) -> Result<Option<PartialReport>, Stri
     Ok(Some(report))
 }
 
+#[cfg(test)]
 pub fn write_source(run_dir: &Path, source: &RunSource) -> Result<(), String> {
     let text = serde_json::to_string_pretty(source).map_err(|error| error.to_string())?;
     fs::write(run_dir.join(SOURCE_FILE), text)
@@ -391,7 +395,6 @@ fn copy_snapshot(from: &Path, to: &Path, id: &str) -> io::Result<()> {
             && (name == format!("{id}.md")
                 || name == SOURCE_FILE
                 || name == "partial-report.json"
-                || name == "title.txt"
                 || is_comments_snapshot(name))
         {
             fs::copy(entry.path(), to.join(name))?;
@@ -598,7 +601,6 @@ mod tests {
         let dest = temp_dir("copy-dest");
         make_run(&runs, "home-design-critique", 1, true);
         let source_dir = runs.join("home-design-critique");
-        fs::write(source_dir.join("title.txt"), "Home").unwrap();
         write_source(
             &source_dir,
             &source("https://www.figma.com/design/KEY/page?node-id=1-1", "home"),
@@ -617,7 +619,6 @@ mod tests {
         assert!(first.join("screens/1-a.png").is_file());
         assert!(first.join("home-design-critique.md").is_file());
         assert!(first.join("x-figma-comments.json").is_file());
-        assert_eq!(fs::read_to_string(first.join("title.txt")).unwrap(), "Home");
         assert!(first.join(SOURCE_FILE).is_file());
         assert!(!first.join("outbox.json").exists());
         assert!(!first.join(".outbox-1.tmp").exists());
@@ -647,6 +648,7 @@ mod tests {
         RunSource {
             page_url: url.into(),
             run_name: name.into(),
+            title: None,
         }
     }
 

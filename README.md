@@ -56,7 +56,7 @@ The app runs these same two scripts for you and uses a separate internal worker 
 3. **History** lists past runs, newest first. Type in the search box to filter by date or name, and select a run to open it.
 4. To remove runs, use **Remove** on a History entry, or **Remove all**. Each asks for confirmation. Removing deletes the run's whole folder, including its private outbox, from the app's data folder and keeps no copy. It does not change anything in Figma. **Remove all** also forgets the remembered page URL. Copies you downloaded to other folders are not removed.
 
-Runs are stored in the app's data folder, in a `runs` folder: `~/Library/Application Support/com.designsteering.desktop/runs` on macOS and `%APPDATA%\com.designsteering.desktop\runs` on Windows. Each run folder also holds a `source.json` with the page URL and run name used (never the token), which is how Sync knows what to fetch, and a `title.txt` used as the critique's heading.
+Runs are stored in the app's data folder, in a `runs` folder: `~/Library/Application Support/com.designsteering.desktop/runs` on macOS and `%APPDATA%\com.designsteering.desktop\runs` on Windows. Each run folder also holds a `source.json` with the page URL, run name and heading used (never the token), which is how Sync knows what to fetch.
 
 ### Reply to feedback
 
@@ -77,6 +77,7 @@ npm run tauri dev          # run the app with hot reload (uses the scripts in th
 npm run stage              # copy the scripts and production dependencies into src-tauri/resources/scripts
 npm run tauri build        # build an installer for this machine (run npm run stage first)
 npm test                   # script tests, app tests and Rust tests
+npm run test:all           # every check CI runs: formatting, lint, types, config, version, tests and clippy
 ```
 
 `npm run stage` accepts a target, for example `node scripts/stage-scripts.mjs darwin-x64`, to bundle the image library for another platform. Pushing a tag that starts with `v` runs the release workflow, which builds the two macOS installers and the Windows installer and attaches them to a draft GitHub release.
@@ -90,6 +91,7 @@ The desktop icon uses the bull from [ui-design/logo.svg](ui-design/logo.svg) on 
 | Validate one spec  | `openspec validate <spec-name> --type spec --strict` |
 | Validate all specs | `openspec validate --specs --strict`                 |
 | Run the test suite | `npm test`                                           |
+| Run every check    | `npm run test:all`                                   |
 
 OpenSpec validation checks specification structure and formatting; it does not verify that the application implements the spec. Tests check application behavior, but do not validate spec formatting. Run validation when editing specs, tests when changing code, and both when changing both. Add `--no-interactive` when running OpenSpec validation in scripts or CI.
 
@@ -143,7 +145,7 @@ Each `fetch` creates a run folder next to the scripts, named after the Figma pag
 
 - `<page-name>-design-critique/`
   - `<page-name>-figma-comments.json`: one entry per comment with `frame`, `comment_thread`, `user`, `message`, `reactions`, `link`, `created_at`, and `resolved_at`. New snapshots also record `file_key` (the file or branch key), `id`, `parent_id` (`null` for a root comment), and `has_done_reaction` (whether that comment has a check-mark reaction).
-  - `title.txt`: the critique's heading. It is the run name exactly as given with `--name` (or in the app), otherwise the Figma page name. Folders without it get the heading "Design critique".
+  - `source.json`: the page URL and run name used (never the token), plus `title`, the critique's heading. The title is the run name exactly as given with `--name` (or in the app), otherwise the Figma page name. Folders without a title get the heading "Design critique".
   - `screens/<n>-<slug>.png`: one image per commented frame, exported at 2x. Each comment thread is marked with a blue circle containing its pin number, centred on the comment's position. These are the images the Markdown links to.
   - `screens/clean/<n>-<slug>.png` and `screens/pins.json`: the same frames without circles, and each circle's position and size in image pixels. The desktop app uses them to draw the circles over the clean image. They are not included when the app downloads a run.
   - `<run folder name>.md`: the critique, added by `generate`. Each thread in a new snapshot has one checklist item, with the pin number linked to the root comment and replies nested below it. A check-mark reaction on the root checks the item; Figma's separate `[Resolved]` label is preserved. Running `generate` again (for example with `--user=true`) overwrites it.
@@ -151,7 +153,7 @@ Each `fetch` creates a run folder next to the scripts, named after the Figma pag
 ## How it works and limits
 
 - Figma's comments API returns every comment in the file. The fetch script reads the page list, then matches pins against the selected page's layers in small, depth-limited batches. A top-level frame link resolves to its page, so comments on sibling frames are included too.
-- Comments are grouped by their top-level frame on the page. Frames are numbered by their highest pin number, newest first.
+- Comments are grouped by their top-level frame on the page. Frames are numbered by their lowest pin number, so the critique reads from pin 1 upward.
 - Replies share their thread's pin number and frame. Only the thread's first comment gets a circle.
 - Circle positions come from each comment's offset within the node it is pinned to, converted to the top-level frame. Comments with no usable offset get no circle, and a warning is printed.
 - Comments pinned to empty canvas (no node), or to a node that has since been deleted, are skipped.

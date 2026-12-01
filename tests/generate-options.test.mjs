@@ -113,13 +113,13 @@ test('a run folder with screens still places comments under their image', () => 
 
 test('the heading is the title recorded by fetch', () => {
   const dir = makeRun(tempDir(), 'home-design-critique');
-  writeFileSync(join(dir, 'title.txt'), 'Checkout   Flow\n');
+  writeFileSync(join(dir, 'source.json'), JSON.stringify({ pageUrl: 'u', runName: '', title: 'Checkout   Flow' }));
   const result = run(script, [dir]);
   assert.equal(result.status, 0, result.stderr);
   assert.match(readFileSync(join(dir, 'home-design-critique.md'), 'utf8'), /^# Checkout Flow\n/);
 });
 
-test('a run folder without title.txt keeps the "Design critique" heading', () => {
+test('a run folder without a recorded title keeps the "Design critique" heading', () => {
   const dir = makeRun(tempDir(), 'home-design-critique');
   const result = run(script, [dir]);
   assert.equal(result.status, 0, result.stderr);

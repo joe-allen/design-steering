@@ -95,7 +95,6 @@ pub struct StagedCandidate {
     staged_run_dir: PathBuf,
     staged_id: String,
     plan: RunPlan,
-    source: runs::RunSource,
     summary: PartialSummary,
     user: bool,
 }
@@ -148,7 +147,6 @@ impl StagedCandidate {
             &self.stage_root,
             &self.staged_run_dir,
             &self.staged_id,
-            &self.source,
             self.user,
             emit,
         );
@@ -369,7 +367,6 @@ fn publish_and_generate(
     stage_root: &Path,
     staged_run_dir: &Path,
     staged_id: &str,
-    source: &runs::RunSource,
     user: bool,
     emit: &(dyn Fn(RunEvent) + Send + Sync),
 ) -> Result<String, String> {
@@ -402,7 +399,6 @@ fn publish_and_generate(
             std::fs::rename(entry.path(), run_dir.join(entry.file_name()))
                 .map_err(|error| format!("Could not publish the staged run: {error}"))?;
         }
-        runs::write_source(&run_dir, source)?;
         emit(RunEvent::Step {
             step: "generate".into(),
         });
@@ -509,10 +505,6 @@ pub fn execute_run(
                 runs_dir: plan.runs_dir.clone(),
                 staging_dir: plan.staging_dir.clone(),
             },
-            source: runs::RunSource {
-                page_url: settings.page_url.trim().to_string(),
-                run_name: settings.run_name.trim().to_string(),
-            },
             summary,
             user: settings.user,
         })));
@@ -522,10 +514,6 @@ pub fn execute_run(
         &stage_root,
         &staged_run_dir,
         &staged_id,
-        &runs::RunSource {
-            page_url: settings.page_url.trim().to_string(),
-            run_name: settings.run_name.trim().to_string(),
-        },
         settings.user,
         emit,
     ) {
@@ -902,7 +890,12 @@ writeFileSync(join(dir, 'stub-figma-comments.json'), '[]');
         unexamined: []
       }));
     }
-if (process.argv[2].includes('blockrecord')) mkdirSync(join(dir, 'source.json'));
+if (process.argv[2].includes('blockrecord')) {
+  console.error('Could not record the page for this run.');
+  process.exit(1);
+}
+const flag = (name) => process.argv.find((a) => a.startsWith('--' + name + '='))?.slice(name.length + 3) ?? '';
+writeFileSync(join(dir, 'source.json'), JSON.stringify({ pageUrl: process.argv[2], runName: flag('name'), title: flag('name') || 'Stub' }));
 if (process.argv[2].includes('fail')) {
   console.error('Figma returned 403: the token is invalid, expired, or missing a required scope.');
   process.exit(1);
@@ -1129,7 +1122,6 @@ console.log('Wrote it');
             .staged_run_dir
             .join("partial-report.json")
             .is_file());
-        assert!(!candidate.staged_run_dir.join(runs::SOURCE_FILE).exists());
 
         let id = candidate.save(&emit).unwrap();
         assert_eq!(id, "stub-design-critique");
@@ -1173,10 +1165,6 @@ console.log('Wrote it');
             staged_run_dir: PathBuf::new(),
             staged_id: "stub-design-critique".into(),
             plan,
-            source: runs::RunSource {
-                page_url: "https://figma.test/page".into(),
-                run_name: String::new(),
-            },
             summary: PartialSummary {
                 confirmed_threads: 1,
                 unreadable: Vec::new(),
@@ -1342,7 +1330,8 @@ console.log('Wrote it');
             content.source,
             Some(runs::RunSource {
                 page_url: "https://figma.test/ok?node-id=1-1".into(),
-                run_name: "checkout".into()
+                run_name: "checkout".into(),
+                title: Some("checkout".into()),
             })
         );
         let _ = fs::remove_dir_all(root);
@@ -1444,6 +1433,7 @@ console.log('Wrote it');
             &runs::RunSource {
                 page_url: "https://www.figma.com/design/FILE/branch/BRANCH/page?node-id=1-1".into(),
                 run_name: "checkout".into(),
+                title: None,
             },
         )
         .unwrap();
@@ -1751,7 +1741,6 @@ process.exit(1);
         fs::create_dir_all(&downloads).unwrap();
         let copy = runs::copy_run_to(&runs_dir, &first, &downloads).unwrap();
         assert!(copy.join("source.json").is_file());
-        assert!(copy.join("title.txt").is_file());
         assert!(copy.join("checkout-figma-comments.json").is_file());
         assert_eq!(
             fs::read(copy.join(format!("{first}.md"))).unwrap(),

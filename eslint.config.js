@@ -20,7 +20,7 @@ export default [
   ...svelte.configs.prettier,
   {
     files: ['src/**/*.{js,svelte}'],
-    languageOptions: { globals: globals.browser },
+    languageOptions: { globals: { ...globals.browser, __APP_VERSION__: 'readonly' } },
   },
   {
     files: ['scripts/**/*.mjs', 'tests/**/*.mjs', '*.mjs', '*.config.js'],

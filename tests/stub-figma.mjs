@@ -77,6 +77,20 @@ const budgetFrame = {
   ],
 };
 const budgetPages = [{ ...pages[0], children: [budgetFrame] }, pages[1]];
+const frameB = { id: '8:2', name: 'Frame B', absoluteBoundingBox: { x: 200, y: 0, width: 100, height: 100 } };
+const orderPages = [{ ...pages[0], children: [{ ...frame, children: [] }, frameB] }, pages[1]];
+const pin = (id, order, node) => ({
+  id,
+  order_id: String(order),
+  message: `Pin ${order}`,
+  created_at: `2026-01-01T00:0${order % 10}:00Z`,
+  user: { handle: 'ada' },
+  client_meta: { node_id: node, node_offset: { x: 5, y: 5 } },
+});
+const orderComments = [
+  ...[10, 11, 12].map((n) => pin(`a${n}`, n, '2:2')),
+  ...[3, 1, 4, 2].map((n) => pin(`b${n}`, n, '8:2')),
+];
 function truncate({ children, ...node }, depth) {
   return depth && children ? { ...node, children: children.map((child) => truncate(child, depth - 1)) } : node;
 }
@@ -91,7 +105,13 @@ globalThis.fetch = async (input) => {
   }
   const nested = key === 'LARGE' || key === 'DOWN';
   const currentPages =
-    key === 'PARTIAL' || key === 'EMPTY_PARTIAL' ? partialPages : key === 'BUDGET' ? budgetPages : pages;
+    key === 'PARTIAL' || key === 'EMPTY_PARTIAL'
+      ? partialPages
+      : key === 'BUDGET'
+        ? budgetPages
+        : key === 'ORDER'
+          ? orderPages
+          : pages;
   if (!endpoint) {
     if (key === 'PAGEFAIL')
       return new Response('page unavailable', { status: 500, headers: { 'retry-after': '0.001' } });
@@ -128,6 +148,7 @@ globalThis.fetch = async (input) => {
     if (key === 'COMMENTSFAIL') {
       return new Response('comments unavailable', { status: 500, headers: { 'retry-after': '0.001' } });
     }
+    if (key === 'ORDER') return json({ comments: orderComments });
     return json({
       comments:
         key === 'EMPTY_PARTIAL'

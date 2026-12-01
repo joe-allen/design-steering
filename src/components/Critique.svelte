@@ -1,14 +1,14 @@
 <script>
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { modal } from '../lib/modal.js';
-  import { handleCritiqueClick, prepareThreadCritique, renderCritique } from '../lib/render.js';
+  import { handleCritiqueClick, prepareThreadCritique, renderCritique, watchPins } from '../lib/render.js';
   import ThreadActions from './ThreadActions.svelte';
 
-  let { markdown, runDir, layout = 'single', threadInfo = null, outbox = null } = $props();
+  let { markdown, runDir, pins = null, layout = 'single', threadInfo = null, outbox = null } = $props();
 
-  const html = $derived(renderCritique(markdown, { runDir }));
+  const html = $derived(renderCritique(markdown, { runDir, pins }));
   const structured = $derived(
-    threadInfo && outbox ? prepareThreadCritique(markdown, { runDir }, threadInfo.threads) : null,
+    threadInfo && outbox ? prepareThreadCritique(markdown, { runDir, pins }, threadInfo.threads) : null,
   );
 
   let viewedImage = $state(null);
@@ -30,6 +30,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
+  {@attach watchPins}
   class="critique"
   class:grid={layout === 'grid'}
   onclick={(event) => handleCritiqueClick(event, openUrl, (image) => (viewedImage = image))}
@@ -64,12 +65,14 @@
   <!-- Escape (the native cancel) is the keyboard path; clicking anywhere also closes. -->
   <dialog
     {@attach (dialog) => modal(dialog, viewedImage.opener)}
+    {@attach watchPins}
     class="image-viewer"
     aria-label={viewedImage.alt || 'Image'}
     oncancel={closeImage}
     onclick={closeImage}
   >
-    <img src={viewedImage.src} alt={viewedImage.alt} />
+    <!-- eslint-disable-next-line svelte/no-at-html-tags -->
+    {@html viewedImage.html}
   </dialog>
 {/if}
 
@@ -136,6 +139,28 @@
     outline-offset: 2px;
   }
 
+  /* The wrapper takes the image's box, so the overlay's viewBox lines up with the image exactly. */
+  .critique :global(.frame-image) {
+    position: relative;
+    display: block;
+    max-inline-size: 1376px;
+    margin-block: 24px 12px;
+    margin-inline: 0;
+  }
+
+  .critique :global(.frame-image img) {
+    max-inline-size: 100%;
+    margin: 0;
+  }
+
+  :global(.pin-overlay) {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    pointer-events: none;
+  }
+
   .image-viewer {
     max-inline-size: 90vw;
     max-block-size: 90dvh;
@@ -153,11 +178,16 @@
     background: rgb(0 0 0 / 85%);
   }
 
-  .image-viewer img {
+  .image-viewer :global(.frame-image) {
+    position: relative;
+    display: block;
+    inline-size: fit-content;
+  }
+
+  .image-viewer :global(img) {
     display: block;
     max-inline-size: calc(90vw - 48px);
     max-block-size: calc(90dvh - 48px);
-    object-fit: contain;
   }
 
   .critique :global(ul) {
@@ -212,7 +242,8 @@
       inset-block-start: 0;
     }
 
-    .critique.grid > :global(.frame img) {
+    .critique.grid > :global(.frame img),
+    .critique.grid > :global(.frame .frame-image) {
       max-inline-size: 100%;
       margin-block: 0;
     }

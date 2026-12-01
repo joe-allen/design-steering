@@ -7,15 +7,15 @@
  *   node _2-generate-design-critique.mjs <run folder | comments.json>   # explicit input
  *   node _2-generate-design-critique.mjs --out=<dir>        # look for the newest run folder in <dir> instead of next to this script
  *
- * Output: <run folder>/<run folder name>.md, next to the run's figma-comments JSON and _frames/.
+ * Output: <run folder>/<run folder name>.md, next to the run's figma-comments JSON and screens/.
  *   Re-running overwrites that .md.
  *
  * Notes:
- * - A run folder is created by _1-fetch-figma-comments.mjs and holds the JSON, title.txt and _frames/.
+ * - A run folder is created by _1-fetch-figma-comments.mjs and holds the JSON, title.txt and screens/.
  * - The heading is the run name as given to fetch, else the Figma page name (from title.txt), else "Design critique".
  * - Comments are grouped by `frame`, in first-seen order.
- * - Each frame is matched to ./_frames/<n>-*.png by its leading number, because slugs repeat (81/82/83).
- * - A run folder without _frames/ (fetched with --images=false) lists every comment under "## General comments".
+ * - Each frame is matched to ./screens/<n>-*.png by its leading number, because slugs repeat (81/82/83).
+ * - A run folder without screens/ (fetched with --images=false) lists every comment under "## General comments".
  * - Resolved comments (resolved_at set) get a "[Resolved]" suffix.
  * - Each bullet starts with its `comment_thread` ID, which is the pin number shown on the Figma image.
  * - Replies in the same thread repeat the same ID.
@@ -141,7 +141,7 @@ function renderPartialWarning(report) {
 }
 
 const imagesByNumber = new Map();
-const framesDir = join(runDir, '_frames');
+const framesDir = join(runDir, 'screens');
 if (existsSync(framesDir)) {
   for (const file of readdirSync(framesDir)) {
     const match = /^(\d+)-.+\.png$/i.exec(file);
@@ -202,7 +202,7 @@ for (const [frame, items] of frames) {
   const body = renderThreads(items);
   if (image) {
     withImage.push(
-      `<a href="./_frames/${image}"><img src="./_frames/${image}" alt="Frame ${number}" style="max-width: 400px;"></a>\n\n${body}\n`,
+      `<a href="./screens/${image}"><img src="./screens/${image}" alt="Frame ${number}" style="max-width: 400px;"></a>\n\n${body}\n`,
     );
   } else {
     general.push(body);

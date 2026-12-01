@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 const script = join(repo, '_1-fetch-figma-comments.mjs');
@@ -19,11 +20,15 @@ const tempDir = () => {
 };
 after(() => temps.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
-function runFetch(scriptPath, args, url = URL_ARG) {
-  return spawnSync(process.execPath, ['--import', stub, scriptPath, url, '--token=test', '--images=false', ...args], {
-    encoding: 'utf8',
-    env: { ...process.env, FIGMA_TOKEN: '', FIGMA_PAGE_URL: '' },
-  });
+function runFetch(scriptPath, args, url = URL_ARG, { images = false } = {}) {
+  return spawnSync(
+    process.execPath,
+    ['--import', stub, scriptPath, url, '--token=test', `--images=${images}`, ...args],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, FIGMA_TOKEN: '', FIGMA_PAGE_URL: '' },
+    },
+  );
 }
 
 test('branch snapshots preserve root and reply identity alongside display fields', () => {
@@ -205,4 +210,62 @@ test('title.txt holds --name exactly as given, while the folder name is slugifie
   const result = runFetch(script, [`--out=${out}`, '--name=  Checkout   Flow ']);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(out, 'checkout-flow-design-critique', 'title.txt'), 'utf8'), 'Checkout Flow\n');
+});
+
+test('images on: each frame is saved with pins drawn in, clean, and described in pins.json', async () => {
+  const out = tempDir();
+  const result = runFetch(script, [`--out=${out}`], 'https://www.figma.com/design/PINS/file?node-id=1-1', {
+    images: true,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /No position for pin 3/);
+  const screens = join(out, 'checkout-design-critique', 'screens');
+  assert.deepEqual(readdirSync(screens).sort(), ['1-frame-a.png', 'clean', 'pins.json']);
+  assert.deepEqual(readdirSync(join(screens, 'clean')), ['1-frame-a.png']);
+
+  // Frame A is 100x100 design units exported at 2x, so a 28-unit pin is 56px with a 2px outline.
+  const circle = { r: 27, stroke: 2, fontSize: 26.88 };
+  const data = JSON.parse(readFileSync(join(screens, 'pins.json'), 'utf8'));
+  assert.deepEqual(data, {
+    version: 1,
+    images: {
+      '1-frame-a.png': {
+        width: 200,
+        height: 200,
+        pins: [
+          // Pin 1 sits 20px from the corner and is clamped so its circle stays inside the frame.
+          { number: '1', cx: 28, cy: 28, ...circle, textY: 28 + 26.88 * 0.35 },
+          { number: '2', cx: 100, cy: 100, ...circle, textY: 100 + 26.88 * 0.35 },
+        ],
+      },
+    },
+  });
+
+  const pixels = async (file) => {
+    const { data: raw, info } = await sharp(file).raw().toBuffer({ resolveWithObject: true });
+    return {
+      info,
+      at: (x, y) => [...raw.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3)],
+    };
+  };
+  const pinned = await pixels(join(screens, '1-frame-a.png'));
+  const clean = await pixels(join(screens, 'clean', '1-frame-a.png'));
+  assert.equal(pinned.info.width, clean.info.width);
+  assert.equal(pinned.info.height, clean.info.height);
+  const blue = [0x2e, 0xa5, 0xf7];
+  const background = [0xee, 0xee, 0xee];
+  // Inside each circle, left of its number.
+  for (const { cx, cy } of data.images['1-frame-a.png'].pins) {
+    assert.deepEqual(pinned.at(cx - 18, cy), blue);
+    assert.deepEqual(clean.at(cx - 18, cy), background);
+  }
+  // An unclamped pin 1 centred at (20, 20) would cover the corner; the clamped one does not.
+  assert.deepEqual(pinned.at(1, 1), background);
+});
+
+test('images off: no screens folder is written', () => {
+  const out = tempDir();
+  const result = runFetch(script, [`--out=${out}`]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(existsSync(join(out, 'checkout-design-critique', 'screens')), false);
 });

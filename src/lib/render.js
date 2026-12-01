@@ -29,9 +29,14 @@ const ALLOWED_TAGS = [
 const ALLOWED_ATTR = ['href', 'src', 'alt', 'type', 'checked', 'disabled', 'title'];
 
 // The only images a critique may show: the run's own frame PNGs, referenced relatively.
-const FRAME_SRC = /^\.\/_frames\/([A-Za-z0-9_-][A-Za-z0-9._-]*\.png)$/i;
+const FRAME_SRC = /^\.\/screens\/([A-Za-z0-9_-][A-Za-z0-9._-]*\.png)$/i;
 const EXTERNAL_HREF = /^https?:\/\//i;
 const FIGMA_COMMENT_LINK = /^https:\/\/www\.figma\.com\/file\/[A-Za-z0-9_-]+\?node-id=[A-Za-z0-9%:_-]+#[A-Za-z0-9_-]+$/;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const PIN_NUMBER = /^[1-9]\d{0,5}$/;
+// Matches the circles the fetch script draws into the exported PNGs.
+const PIN_COLOR = '#2EA5F7';
+const PIN_FONT = 'Helvetica, Arial, sans-serif';
 
 /**
  * Wraps each frame's image paragraph and the comment list that follows it in `div.frame`, so the
@@ -50,9 +55,8 @@ function groupFrames(fragment) {
 
 /**
  * Renders untrusted critique markdown to safe HTML. Scripts, event handlers, styles, forms and
- * frames are removed; images are kept only when they point at the run's `_frames/*.png` and are
- * rewritten to that file; links are kept only when they are http(s). Each image paragraph and its
- * comment list are grouped in `div.frame`.
+ * frames are removed; images are kept only when they point at the run's `screens/*.png` and are
+ * rewritten to its clean copy in `screens/clean/`; links are kept only when they are http(s).
  */
 function sanitize(dirty, { runDir, toUrl = convertFileSrc, onFrame }) {
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
@@ -60,7 +64,7 @@ function sanitize(dirty, { runDir, toUrl = convertFileSrc, onFrame }) {
       const match = FRAME_SRC.exec(node.getAttribute('src') ?? '');
       if (match) {
         onFrame?.(node, match[1]);
-        node.setAttribute('src', toUrl(`${runDir}/_frames/${match[1]}`));
+        node.setAttribute('src', toUrl(`${runDir}/screens/clean/${match[1]}`));
       } else node.remove();
     } else if (node.tagName === 'A') {
       const href = node.getAttribute('href') ?? '';
@@ -84,17 +88,122 @@ function sanitize(dirty, { runDir, toUrl = convertFileSrc, onFrame }) {
   }
 }
 
-/** Makes each frame image a button that opens the full-size viewer; linked images stay links. */
-function zoomableImages(fragment) {
+/**
+ * Builds the pin circles for one frame image from its validated pin data, using DOM APIs only so
+ * nothing in the data can become markup. Returns null when there is nothing to draw.
+ */
+function pinOverlay(doc, entry) {
+  const { width, height, pins } = entry ?? {};
+  if (!(Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0 && Array.isArray(pins))) {
+    return null;
+  }
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'pin-overlay');
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  for (const { number, cx, cy, r, stroke, fontSize, textY } of pins) {
+    if (!PIN_NUMBER.test(number) || ![cx, cy, r, stroke, fontSize, textY].every(Number.isFinite)) continue;
+    // The pin's size in image pixels, kept so fitPins can enlarge it from the original each time.
+    const group = doc.createElementNS(SVG_NS, 'g');
+    group.setAttribute('class', 'pin');
+    group.setAttribute('data-pin', [cx, cy, r, stroke, fontSize, textY].join(' '));
+    const circle = doc.createElementNS(SVG_NS, 'circle');
+    for (const [name, value] of [
+      ['cx', cx],
+      ['cy', cy],
+      ['r', r],
+      ['fill', PIN_COLOR],
+      ['stroke', '#fff'],
+      ['stroke-width', stroke],
+    ]) {
+      circle.setAttribute(name, String(value));
+    }
+    const text = doc.createElementNS(SVG_NS, 'text');
+    for (const [name, value] of [
+      ['x', cx],
+      ['y', textY],
+      ['text-anchor', 'middle'],
+      ['font-family', PIN_FONT],
+      ['font-weight', '700'],
+      ['font-size', fontSize],
+      ['fill', '#fff'],
+    ]) {
+      text.setAttribute(name, String(value));
+    }
+    text.textContent = number;
+    group.append(circle, text);
+    svg.append(group);
+  }
+  return svg.childElementCount ? svg : null;
+}
+
+// Smallest on-screen pin diameter, outline included, so numbers stay legible on large frames.
+export const MIN_PIN_PX = 32;
+
+/**
+ * Enlarges the pins of one `span.frame-image` so none is drawn smaller than MIN_PIN_PX at its
+ * current display width, keeping each centre and pulling enlarged pins back inside the image.
+ */
+export function fitPins(wrapper) {
+  const svg = wrapper.querySelector('svg.pin-overlay');
+  const [, , width, height] = (svg?.getAttribute('viewBox') ?? '').split(' ').map(Number);
+  const shown = wrapper.clientWidth;
+  if (!(width > 0 && height > 0 && shown > 0)) return;
+  const scale = shown / width;
+  for (const group of svg.querySelectorAll('g.pin')) {
+    const [cx, cy, r, stroke, fontSize, textY] = group.getAttribute('data-pin').split(' ').map(Number);
+    const grow = Math.max(1, MIN_PIN_PX / ((2 * r + stroke) * scale));
+    const outer = (r + stroke / 2) * grow;
+    const x = Math.min(Math.max(cx, outer), width - outer);
+    const y = Math.min(Math.max(cy, outer), height - outer);
+    const circle = group.querySelector('circle');
+    circle.setAttribute('cx', String(x));
+    circle.setAttribute('cy', String(y));
+    circle.setAttribute('r', String(r * grow));
+    circle.setAttribute('stroke-width', String(stroke * grow));
+    const text = group.querySelector('text');
+    text.setAttribute('x', String(x));
+    text.setAttribute('y', String(y + (textY - cy) * grow));
+    text.setAttribute('font-size', String(fontSize * grow));
+  }
+}
+
+/** Keeps every frame image under `root` fitted as it is resized or re-rendered. */
+export function watchPins(root) {
+  if (typeof ResizeObserver === 'undefined') return () => {};
+  const resize = new ResizeObserver((entries) => entries.forEach((entry) => fitPins(entry.target)));
+  const observeAll = () => root.querySelectorAll('.frame-image').forEach((wrapper) => resize.observe(wrapper));
+  const mutations = new MutationObserver(observeAll);
+  mutations.observe(root, { childList: true, subtree: true });
+  observeAll();
+  return () => {
+    mutations.disconnect();
+    resize.disconnect();
+  };
+}
+
+/**
+ * Wraps each frame image in `span.frame-image` with its pin overlay, and makes it a button that
+ * opens the full-size viewer; linked images stay links.
+ */
+function frameImages(fragment, pins, files) {
+  const doc = fragment.ownerDocument;
   for (const image of fragment.querySelectorAll('img')) {
-    if (image.closest('a[href]')) continue;
-    const anchor = image.parentElement?.tagName === 'A' ? image.parentElement : null;
-    const button = fragment.ownerDocument.createElement('button');
+    const wrapper = doc.createElement('span');
+    wrapper.className = 'frame-image';
+    image.replaceWith(wrapper);
+    wrapper.append(image);
+    const overlay = pinOverlay(doc, pins?.images?.[files.get(image)]);
+    if (overlay) wrapper.append(overlay);
+    if (wrapper.closest('a[href]')) continue;
+    const anchor = wrapper.parentElement?.tagName === 'A' ? wrapper.parentElement : null;
+    const button = doc.createElement('button');
     button.type = 'button';
     button.className = 'image-zoom';
     button.setAttribute('aria-label', `View ${image.alt || 'image'} full size`);
-    (anchor ?? image).replaceWith(button);
-    button.append(image);
+    (anchor ?? wrapper).replaceWith(button);
+    button.append(wrapper);
   }
 }
 
@@ -104,10 +213,21 @@ function fragmentHtml(fragment) {
   return container.innerHTML;
 }
 
-function critiqueFragment(markdown, options) {
+/**
+ * Renders the critique, wrapping frame images with their pin overlay and grouping each image
+ * paragraph and its comment list in `div.frame`.
+ */
+function critiqueFragment(markdown, { pins, onFrame, ...options }) {
+  const files = new WeakMap();
   const dirty = marked.parse(markdown, { async: false, gfm: true });
-  const fragment = sanitize(dirty, options);
-  zoomableImages(fragment);
+  const fragment = sanitize(dirty, {
+    ...options,
+    onFrame: (image, file) => {
+      files.set(image, file);
+      onFrame?.(image, file);
+    },
+  });
+  frameImages(fragment, pins, files);
   groupFrames(fragment);
   return fragment;
 }
@@ -313,7 +433,9 @@ export function handleCritiqueClick(event, openExternal, openImage) {
   const opener = event.target.closest?.('button.image-zoom');
   const image = opener?.querySelector('img');
   if (image) {
-    openImage?.({ src: image.getAttribute('src'), alt: image.getAttribute('alt') ?? '', opener });
+    // The wrapper was built by frameImages from sanitized markup, so the viewer can reuse it as is.
+    const html = (image.closest('.frame-image') ?? image).outerHTML;
+    openImage?.({ html, alt: image.getAttribute('alt') ?? '', opener });
     return;
   }
   const link = event.target.closest?.('a');

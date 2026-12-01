@@ -144,7 +144,8 @@ Each `fetch` creates a run folder next to the scripts, named after the Figma pag
 - `<page-name>-design-critique/`
   - `<page-name>-figma-comments.json`: one entry per comment with `frame`, `comment_thread`, `user`, `message`, `reactions`, `link`, `created_at`, and `resolved_at`. New snapshots also record `file_key` (the file or branch key), `id`, `parent_id` (`null` for a root comment), and `has_done_reaction` (whether that comment has a check-mark reaction).
   - `title.txt`: the critique's heading. It is the run name exactly as given with `--name` (or in the app), otherwise the Figma page name. Folders without it get the heading "Design critique".
-  - `_frames/<n>-<slug>.png`: one image per commented frame, exported at 2x. Each comment thread is marked with a blue circle containing its pin number, centred on the comment's position.
+  - `screens/<n>-<slug>.png`: one image per commented frame, exported at 2x. Each comment thread is marked with a blue circle containing its pin number, centred on the comment's position. These are the images the Markdown links to.
+  - `screens/clean/<n>-<slug>.png` and `screens/pins.json`: the same frames without circles, and each circle's position and size in image pixels. The desktop app uses them to draw the circles over the clean image. They are not included when the app downloads a run.
   - `<run folder name>.md`: the critique, added by `generate`. Each thread in a new snapshot has one checklist item, with the pin number linked to the root comment and replies nested below it. A check-mark reaction on the root checks the item; Figma's separate `[Resolved]` label is preserved. Running `generate` again (for example with `--user=true`) overwrites it.
 
 ## How it works and limits
@@ -166,7 +167,7 @@ Each `fetch` creates a run folder next to the scripts, named after the Figma pag
 - `500`, `502`, `503`, or `504`: fetch retries the Figma request once. If it still fails, try again later.
 - `node-id ... is not a page or a top-level frame`: use the page's own link. The error lists the pages it found.
 - `No *-design-critique/ run folder`: run `npm run fetch` first.
-- A run without `_frames/` (fetched with `--images=false`) is fine: every comment is listed under "General comments".
+- A run without `screens/` (fetched with `--images=false`) is fine: every comment is listed under "General comments".
 - Rate limited (`429`): fetch waits and retries once. A push stops without automatically retrying; review and push the remaining actions later.
 - In the app, "Node 22.9 or later is required": install a current Node, then use **Detect** in Settings or restart the app. If Node is installed somewhere unusual, put its full path in the Node path field.
 - `npx: command not found` when committing: the Git client ran the pre-commit hook without Node on its `PATH`, which happens with some GUI clients and Node version managers. Commit from a terminal, or set `SIMPLE_GIT_HOOKS_RC` to a shell script that puts Node on the `PATH` (for example `export PATH="/usr/local/bin:$PATH"`, or `. "$HOME/.nvm/nvm.sh"`). The hook runs that script first, so the Git client must see the variable.

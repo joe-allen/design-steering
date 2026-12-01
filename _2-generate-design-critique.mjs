@@ -11,8 +11,8 @@
  *   Re-running overwrites that .md.
  *
  * Notes:
- * - A run folder is created by _1-fetch-figma-comments.mjs and holds the JSON, title.txt and screens/.
- * - The heading is the run name as given to fetch, else the Figma page name (from title.txt), else "Design critique".
+ * - A run folder is created by _1-fetch-figma-comments.mjs and holds the JSON, source.json and screens/.
+ * - The heading is the run name as given to fetch, else the Figma page name (the title in source.json), else "Design critique".
  * - Comments are grouped by `frame`, in first-seen order.
  * - Each frame is matched to ./screens/<n>-*.png by its leading number, because slugs repeat (81/82/83).
  * - A run folder without screens/ (fetched with --images=false) lists every comment under "## General comments".
@@ -209,10 +209,16 @@ for (const [frame, items] of frames) {
   }
 }
 
-// title.txt is written by fetch: the run name as given, else the page name. Older run folders have none.
-const titleFile = join(runDir, 'title.txt');
-const title =
-  (existsSync(titleFile) && readFileSync(titleFile, 'utf8').replace(/\s+/g, ' ').trim()) || 'Design critique';
+// source.json is written by fetch; its title is the run name as given, else the page name. Older runs may lack it.
+function readTitle() {
+  try {
+    const { title } = JSON.parse(readFileSync(join(runDir, 'source.json'), 'utf8'));
+    return typeof title === 'string' ? title.replace(/\s+/g, ' ').trim() : '';
+  } catch {
+    return '';
+  }
+}
+const title = readTitle() || 'Design critique';
 
 const sections = [`# ${title}\n`];
 if (partialReport) sections.push(renderPartialWarning(partialReport));

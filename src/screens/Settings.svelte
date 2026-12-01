@@ -98,7 +98,7 @@
     <div class="e-settings__footer-start">
       Logo credit: <a target="_blank" href="https://thenounproject.com/creator/zalhanilll/">@zalhanilll</a>
     </div>
-    <div class="e-settings__footer-end">v [insert_version]</div>
+    <div class="e-settings__footer-end">v{__APP_VERSION__}</div>
   </div>
 </section>
 

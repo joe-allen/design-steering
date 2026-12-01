@@ -198,18 +198,34 @@ test('without --print-run-dir the output is unchanged', () => {
   assert.match(result.stdout.trimEnd().split('\n').at(-1), /^Wrote .* \(1 comments across 1 frames\)$/);
 });
 
-test('title.txt holds the Figma page name when no --name is given', () => {
+const readSource = (out, folder) => JSON.parse(readFileSync(join(out, folder, 'source.json'), 'utf8'));
+
+test('source.json holds the Figma page name as title when no --name is given', () => {
   const out = tempDir();
   const result = runFetch(script, [`--out=${out}`]);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(out, 'checkout-design-critique', 'title.txt'), 'utf8'), 'Checkout\n');
+  assert.deepEqual(readSource(out, 'checkout-design-critique'), { pageUrl: URL_ARG, runName: '', title: 'Checkout' });
+  assert.equal(existsSync(join(out, 'checkout-design-critique', 'title.txt')), false);
 });
 
-test('title.txt holds --name exactly as given, while the folder name is slugified', () => {
+test('source.json holds --name exactly as given, while the folder name is slugified', () => {
   const out = tempDir();
   const result = runFetch(script, [`--out=${out}`, '--name=  Checkout   Flow ']);
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(readFileSync(join(out, 'checkout-flow-design-critique', 'title.txt'), 'utf8'), 'Checkout Flow\n');
+  const source = readSource(out, 'checkout-flow-design-critique');
+  assert.equal(source.title, 'Checkout Flow');
+  assert.equal(source.runName, 'Checkout   Flow');
+});
+
+test('frames are numbered by their lowest pin, ascending, with threads ascending inside each frame', () => {
+  const out = tempDir();
+  const result = runFetch(script, [`--out=${out}`], 'https://www.figma.com/design/ORDER/file?node-id=1-1');
+  assert.equal(result.status, 0, result.stderr);
+  const rows = JSON.parse(readFileSync(join(out, 'checkout-design-critique', 'checkout-figma-comments.json'), 'utf8'));
+  assert.deepEqual(
+    rows.map((row) => `${row.frame}:${row.comment_thread}`),
+    ['1. Frame B:1', '1. Frame B:2', '1. Frame B:3', '1. Frame B:4', '2. Frame A:10', '2. Frame A:11', '2. Frame A:12'],
+  );
 });
 
 test('images on: each frame is saved with pins drawn in, clean, and described in pins.json', async () => {

@@ -12,8 +12,8 @@
  *   --desktop-partial                 # recover isolated layer errors for the desktop app
  *
  * Output: <page-name>-design-critique/ next to this script (or inside --out), holding <page-name>-figma-comments.json,
- * title.txt (the --name as given, else the page name; _2 uses it as the markdown heading)
- * and screens/<n>-<slug>.png, plus screens/clean/<n>-<slug>.png (the same frame without pins) and
+ * source.json (pageUrl, runName and title: the --name as given, else the page name; _2 uses the title as the
+ * markdown heading) and screens/<n>-<slug>.png, plus screens/clean/<n>-<slug>.png (the same frame without pins) and
  * screens/pins.json (each pin's circle in PNG pixels). _2-generate-design-critique.mjs adds the markdown to the same folder.
  *
  * Notes:
@@ -22,7 +22,7 @@
  *   kept only when their node_id belongs to the page's node tree.
  * - The URL's node-id may be a page or a top-level frame; either resolves to its page.
  * - `frame` is the top-level frame on the page, prefixed "N. ". Frames are ordered by their
- *   highest comment_thread (pin number), descending, matching the existing export.
+ *   lowest comment_thread (pin number), ascending, so the critique reads from pin 1 upward.
  * - Replies reuse the root comment's order_id as `comment_thread` and inherit its frame.
  * - Comments pinned to empty canvas (no node_id) or to deleted nodes are skipped.
  * - Reactions are Figma emoji shortcodes (e.g. ":+1:"), not rendered emoji.
@@ -37,7 +37,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const TITLE_FILE = 'title.txt';
+const SOURCE_FILE = 'source.json';
 const API = 'https://api.figma.com/v1';
 const USAGE =
   'Usage: npm run fetch -- [figma-page-url] [--token=<PAT>] [--images=true|false] [--name=<name>] [--out=<dir>] [--print-run-dir] [--desktop-partial]';
@@ -62,6 +62,7 @@ function parseArgs(argv) {
   let images = true;
   let name = '';
   let title = '';
+  let runNameAsGiven = '';
   let outDir = root;
   let printRunDir = false;
   let desktopPartial = false;
@@ -77,6 +78,7 @@ function parseArgs(argv) {
     else if (flag?.[1] === 'name') {
       name = slugify(flag[2]);
       title = oneLine(flag[2]);
+      runNameAsGiven = flag[2].trim();
       if (!name) fail(`--name must contain letters or numbers.\n${USAGE}`);
     } else if (flag?.[1] === 'images' && ['true', 'false'].includes(flag[2])) images = flag[2] === 'true';
     else if (!arg.startsWith('--') && !urlFromArg) {
@@ -86,7 +88,7 @@ function parseArgs(argv) {
   }
   if (!url) fail(`Missing page URL. Set FIGMA_PAGE_URL in .env or pass it as an argument.\n${USAGE}`);
   if (!token) fail('Missing Figma PAT. Set FIGMA_TOKEN in .env or pass --token=<PAT>.');
-  return { url, token, images, name, title, outDir, printRunDir, desktopPartial };
+  return { url, token, images, name, title, runNameAsGiven, outDir, printRunDir, desktopPartial };
 }
 
 function parseFigmaUrl(raw) {
@@ -110,6 +112,7 @@ const {
   images: wantImages,
   name: runName,
   title: runTitle,
+  runNameAsGiven,
   outDir,
   printRunDir,
   desktopPartial,
@@ -281,9 +284,9 @@ for (const comment of comments) {
   if (!pin) continue;
   const { frame, box: nodeBox } = pin;
   const thread = Number(rootComment.order_id);
-  if (!frames.has(frame.id)) frames.set(frame.id, { ...frame, maxThread: 0, items: [], pins: [] });
+  if (!frames.has(frame.id)) frames.set(frame.id, { ...frame, minThread: Infinity, items: [], pins: [] });
   const entry = frames.get(frame.id);
-  entry.maxThread = Math.max(entry.maxThread, thread);
+  entry.minThread = Math.min(entry.minThread, thread);
   entry.items.push({ comment, thread });
 
   // One pin per thread, positioned in top-level-frame coordinates (design units).
@@ -306,8 +309,8 @@ if (frames.size === 0) {
   }
   fail(`No comments found on page "${page.name}".`);
 }
-// 4. Order frames by highest pin number (desc), threads asc, then by time.
-const ordered = [...frames.values()].sort((a, b) => b.maxThread - a.maxThread);
+// 4. Order frames by lowest pin number (asc), threads asc, then by time.
+const ordered = [...frames.values()].sort((a, b) => a.minThread - b.minThread);
 const output = [];
 const framesToExport = [];
 
@@ -345,8 +348,9 @@ for (let n = 1; existsSync(runDir); n++) {
 }
 if (suffix) console.error(`"${folderName}" already exists; using "${basename(runDir)}".`);
 mkdirSync(runDir, { recursive: true });
-// The generate script uses this as the critique's heading: the name as given, else the page name.
-writeFileSync(join(runDir, TITLE_FILE), `${runTitle || oneLine(page.name) || 'Design critique'}\n`);
+// Lets the run be synced later; the generate script uses the title as the critique's heading. Never holds the token.
+const source = { pageUrl: rawUrl, runName: runNameAsGiven, title: runTitle || oneLine(page.name) || 'Design critique' };
+writeFileSync(join(runDir, SOURCE_FILE), `${JSON.stringify(source, null, 2)}\n`);
 const outPath = join(runDir, `${baseName}-figma-comments${suffix}.json`);
 writeFileSync(outPath, `${JSON.stringify(output, null, '\t')}\n`);
 if (scanIncomplete) {

@@ -583,6 +583,7 @@ mod tests {
             &RunSource {
                 page_url: "https://www.figma.com/design/FILE/branch/BRANCH/page?node-id=1-1".into(),
                 run_name: "checkout".into(),
+                title: None,
             },
         )
         .unwrap();
@@ -638,6 +639,7 @@ mod tests {
             &RunSource {
                 page_url: "https://www.figma.com/design/OTHER/page?node-id=1-1".into(),
                 run_name: "".into(),
+                title: None,
             },
         )
         .unwrap();
@@ -650,6 +652,7 @@ mod tests {
             &RunSource {
                 page_url: "https://not-figma.example/design/BRANCH/page?node-id=1-1".into(),
                 run_name: "".into(),
+                title: None,
             },
         )
         .unwrap();

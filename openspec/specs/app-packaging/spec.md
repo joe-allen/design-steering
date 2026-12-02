@@ -41,7 +41,7 @@ Each installer SHALL contain native dependencies built for its own operating sys
 - **THEN** each one contains the image library binaries for its own operating system and CPU, and none contains binaries for another platform
 
 ### Requirement: Scripts and runtime dependencies are bundled
-The installed app SHALL include the fetch, generate, and push scripts and every runtime dependency they need, so that the user never runs `npm install`.
+The installed app SHALL include the fetch, generate, and push scripts, the project helper that checks `DESIGN.md` and fetches starters, and every runtime dependency they need, including the DESIGN.md linter, so that the user never runs `npm install`.
 
 #### Scenario: Run with no install step
 - **GIVEN** a machine with Node installed and no copy of the repository
@@ -53,12 +53,17 @@ The installed app SHALL include the fetch, generate, and push scripts and every 
 - **WHEN** the user confirms a push with a valid write-scoped token
 - **THEN** the app runs the bundled push script without requiring an additional install or the source checkout
 
+#### Scenario: Check DESIGN.md with no install step
+- **GIVEN** the user has installed the app and Node, but has no copy of the repository and has never installed the DESIGN.md linter
+- **WHEN** the user opens a project
+- **THEN** its `DESIGN.md` is checked by the bundled linter without any additional download or install
+
 ### Requirement: Development tooling is not shipped
 The installer SHALL contain only the dependencies the scripts need at runtime, and SHALL NOT contain OpenSpec or other development tooling.
 
 #### Scenario: Installer contents
 - **WHEN** the bundled dependency folder is inspected
-- **THEN** it contains the image library and its own dependencies and does not contain OpenSpec
+- **THEN** it contains the image library, the DESIGN.md linter and their own dependencies, and does not contain OpenSpec
 
 ### Requirement: Node is a documented prerequisite
 The README SHALL state that Node 22.9 or later must be installed, and the installers SHALL NOT bundle Node.

@@ -55,8 +55,8 @@
 ## 9. Integration
 
 - [x] 9.1 Run `npm run test:all`, `npm run lint`, `npm run check` and `npm run lint:rust`, and verify all pass
-- [ ] 9.2 In `npm run tauri dev`, create a project from an empty folder using a starter and another from scratch. Link a page, save, edit `DESIGN.md` in an editor and return, pull the page from Figma with one project's copy edited, Save As into another folder with "Keep the files already there", and delete all runs. Verify each step matches the spec and that only the allowed files changed (`git status` in a project folder under Git)
-- [ ] 9.3 Run `npm run stage` and build the installer for the host platform, install it on a machine without the repository, and verify a project's `DESIGN.md` is checked and a starter downloads with no `npm install`
+- [x] 9.2 In `npm run tauri dev`, create a project from an empty folder using a starter and another from scratch. Link a page, save, edit `DESIGN.md` in an editor and return, pull the page from Figma with one project's copy edited, Save As into another folder with "Keep the files already there", and delete all runs. Verify each step matches the spec and that only the allowed files changed (`git status` in a project folder under Git)
+- [x] 9.3 Run `npm run stage` and build the installer for the host platform, install it on a machine without the repository, and verify a project's `DESIGN.md` is checked and a starter downloads with no `npm install`
 
 ## Workflow follow-up
 

@@ -41,7 +41,8 @@ test('branch snapshots preserve root and reply identity alongside display fields
     id: 'c1',
     parent_id: null,
     has_done_reaction: true,
-    frame: '1. Frame A',
+    screen: '1. Frame A',
+    screen_image_path: null,
     comment_thread: '1',
     user: 'ada',
     message: 'Make this bigger',
@@ -66,7 +67,7 @@ test('a frame link exports deeply nested pins and replies when file-wide lookups
   assert.doesNotMatch(result.stderr, /No position for pin/);
   const rows = JSON.parse(readFileSync(join(out, 'checkout-design-critique', 'checkout-figma-comments.json'), 'utf8'));
   assert.deepEqual(
-    rows.map(({ id, frame, comment_thread }) => [id, frame, comment_thread]),
+    rows.map(({ id, screen, comment_thread }) => [id, screen, comment_thread]),
     [
       ['c1', '1. Frame A', '1'],
       ['c2', '1. Frame A', '1'],
@@ -223,7 +224,7 @@ test('frames are numbered by their lowest pin, ascending, with threads ascending
   assert.equal(result.status, 0, result.stderr);
   const rows = JSON.parse(readFileSync(join(out, 'checkout-design-critique', 'checkout-figma-comments.json'), 'utf8'));
   assert.deepEqual(
-    rows.map((row) => `${row.frame}:${row.comment_thread}`),
+    rows.map((row) => `${row.screen}:${row.comment_thread}`),
     ['1. Frame B:1', '1. Frame B:2', '1. Frame B:3', '1. Frame B:4', '2. Frame A:10', '2. Frame A:11', '2. Frame A:12'],
   );
 });
@@ -238,7 +239,8 @@ test('images on: each frame is saved with pins drawn in, clean, and described in
   const screens = join(out, 'checkout-design-critique', 'screens');
   assert.deepEqual(readdirSync(screens).sort(), ['1-frame-a.png', 'clean', 'pins.json']);
   assert.deepEqual(readdirSync(join(screens, 'clean')), ['1-frame-a.png']);
-
+  const rows = JSON.parse(readFileSync(join(out, 'checkout-design-critique', 'checkout-figma-comments.json'), 'utf8'));
+  assert.ok(rows.length > 0 && rows.every((row) => row.screen_image_path === 'screens/1-frame-a.png'));
   // Frame A is 100x100 design units exported at 2x, so a 28-unit pin is 56px with a 2px outline.
   const circle = { r: 27, stroke: 2, fontSize: 26.88 };
   const data = JSON.parse(readFileSync(join(screens, 'pins.json'), 'utf8'));

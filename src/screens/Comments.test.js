@@ -83,6 +83,7 @@ function resetSession() {
     errorNeedsSettings: false,
     urlError: null,
     notice: null,
+    projectUpdates: null,
     critiqueLayout: 'single',
     critiqueLayoutReady: false,
     critiqueLayoutSaving: false,
@@ -423,7 +424,7 @@ describe('image viewer', () => {
 
     await fireEvent.click(within(button('View Home full size')).getByRole('img'));
     const viewer = screen.getByRole('dialog', { name: 'Home' });
-    const overlay = viewer.querySelector('.frame-image > svg.pin-overlay');
+    const overlay = viewer.querySelector('.screen-image > svg.pin-overlay');
     expect(overlay.getAttribute('viewBox')).toBe('0 0 200 100');
     expect(overlay.querySelector('circle').getAttribute('cx')).toBe('40');
     expect(overlay.querySelector('text').textContent).toBe('7');
@@ -563,7 +564,7 @@ describe('download', () => {
     threads: [
       {
         rootId: 'root-1',
-        frame: '1. Home',
+        screen: '1. Home',
         pin: '1',
         message: 'First thread',
         user: 'ada',
@@ -574,7 +575,7 @@ describe('download', () => {
       },
       {
         rootId: 'root-2',
-        frame: '1. Home',
+        screen: '1. Home',
         pin: '2',
         message: 'Second thread',
         user: 'grace',
@@ -671,7 +672,7 @@ describe('download', () => {
       expectLocked();
       expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();
       expect(screen.getByRole('checkbox', { name: 'Mark pin 1 done' }).disabled).toBe(true);
-      expect(screen.getByAltText('Frame 1').closest('.frame')).toBeTruthy();
+      expect(screen.getByAltText('Frame 1').closest('.screen')).toBeTruthy();
       expect(screen.getByText('First thread').parentElement.textContent).toContain('(ada)');
       expect(screen.getByRole('link', { name: '1' }).getAttribute('href')).toBe(threadInfo.threads[0].link);
       expect(screen.getByText('A posted reply').parentElement.textContent).toContain('(grace) [Resolved]');
@@ -680,7 +681,7 @@ describe('download', () => {
       expect(screen.getAllByRole('button', { name: 'Reply' })).toHaveLength(2);
       await userEvent.click(button('Two-column layout'));
       expect(screen.getByAltText('Frame 1').closest('.critique').classList.contains('grid')).toBe(true);
-      expect(screen.getByText('A posted reply').closest('.frame')).toBeTruthy();
+      expect(screen.getByText('A posted reply').closest('.screen')).toBeTruthy();
       expect(pushRun).not.toHaveBeenCalled();
     });
 
@@ -746,7 +747,7 @@ describe('download', () => {
 
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(button('Two-column layout'));
-      expect(screen.getByAltText('Frame 1').closest('.frame').contains(row)).toBe(true);
+      expect(screen.getByAltText('Frame 1').closest('.screen').contains(row)).toBe(true);
       await userEvent.click(within(row).getByRole('button', { name: 'Reply' }));
       await userEvent.type(within(row).getByLabelText('Reply to pin 1'), 'A local reply');
       await waitFor(() => expect(queueReply).toHaveBeenCalledWith(RUN.id, 0, 'root-1', 'A local reply'));
@@ -787,7 +788,7 @@ describe('download', () => {
       await actionsForRun([], { run: { ...RUN, markdown }, info });
       render(Comments);
 
-      const wrongFrame = screen.getByAltText('Frame 1').closest('.frame');
+      const wrongFrame = screen.getByAltText('Frame 1').closest('.screen');
       expect(wrongFrame.querySelector('input').disabled).toBe(true);
       expect(screen.getByText(/Some snapshot threads do not match/)).toBeTruthy();
       const row = [...document.querySelectorAll('li.thread')][0];
@@ -1270,5 +1271,28 @@ describe('download', () => {
     await userEvent.click(button('Download markdown'));
     await waitFor(() => expect(copyRun).toHaveBeenCalledWith('home-design-critique', '/Users/me/Desktop'));
     await screen.findByText('Saved to /Users/me/Desktop/home-design-critique');
+  });
+});
+
+describe('linked project notice', () => {
+  test('names the projects updated and those skipped with the reason, and can be dismissed', async () => {
+    session.projectUpdates = [
+      { path: '/code/acme-mobile', status: 'updated' },
+      { path: '/code/acme-web', status: 'changed' },
+      { path: '/code/gone', status: 'missing-folder' },
+    ];
+    render(Comments);
+    const notice = screen.getByRole('status', { name: 'Linked projects' });
+    expect(within(notice).getByText('Updated in acme-mobile.')).toBeTruthy();
+    expect(within(notice).getByText('Skipped acme-web: its copy was changed')).toBeTruthy();
+    expect(within(notice).getByText('Skipped gone: its folder was not found')).toBeTruthy();
+
+    await userEvent.click(within(notice).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('status', { name: 'Linked projects' })).toBeNull();
+  });
+
+  test('shows no notice when no project links the page', () => {
+    render(Comments);
+    expect(screen.queryByRole('status', { name: 'Linked projects' })).toBeNull();
   });
 });

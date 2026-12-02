@@ -9,3 +9,23 @@ In one design, a screenshot layer had been kept as a colored shape after its ima
 Use the reported layer path to find the affected branch. If a former image layer is only providing a background, try replacing it with a new solid rectangle or putting the fill on the enclosing frame. Test the edit in a copy or keep it undoable. There is no need to flatten the design or move a working comment pin.
 
 If the app offers **Save partial export**, it has confirmed some threads but could not check the whole page. Save to keep those matches with a warning, or choose **Discard** to save nothing. After repairing the layer, fetch again (or **Sync comments** from the saved run) for a fresh scan.
+
+### What does the app write in a project folder?
+
+Only `DESIGN.md` (when you create one), `design-steering.json`, and the critique copies it made under `critiques/<name>/`. It does not edit `DESIGN.md` or `*-STEERING.md` files, and it never changes other files in the folder. A copy you edited is left as it is until you choose **Replace with latest**.
+
+### Is it safe to commit `design-steering.json`?
+
+It holds no Figma token and nothing from the private outbox, but it does list each linked page's Figma URL, so everyone who can read the repository can see those URLs. Opening them still requires access to the Figma file.
+
+### Where do the starters come from, and are they the brands' own?
+
+Starters are `DESIGN.md` files from Google's DESIGN.md examples (Apache-2.0) and VoltAgent's awesome-design-md collection (MIT), downloaded at a fixed commit and written unchanged. Brand-based starters are labelled "Inspired by …" and are not affiliated with or endorsed by the brands.
+
+### Does checking DESIGN.md use an AI model?
+
+No. The check runs the bundled DESIGN.md linter locally with Node, so it needs no model or API key.
+
+### What happens to projects if I delete runs?
+
+Nothing. Deleting runs in History does not change any project, its links, or the critique copies in its folder. **Pull from Figma** on a link creates a new run when you need one.

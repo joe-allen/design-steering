@@ -37,8 +37,8 @@
 >
   {#if structured}
     {#each structured.blocks as block, index (index)}
-      {#if block.kind === 'frame'}
-        <div class="frame">
+      {#if block.kind === 'screen'}
+        <div class="screen">
           <!-- eslint-disable-next-line svelte/no-at-html-tags -->
           {@html block.image}
           {@render threadList(block.list)}
@@ -140,7 +140,7 @@
   }
 
   /* The wrapper takes the image's box, so the overlay's viewBox lines up with the image exactly. */
-  .critique :global(.frame-image) {
+  .critique :global(.screen-image) {
     position: relative;
     display: block;
     max-inline-size: 1376px;
@@ -148,7 +148,7 @@
     margin-inline: 0;
   }
 
-  .critique :global(.frame-image img) {
+  .critique :global(.screen-image img) {
     max-inline-size: 100%;
     margin: 0;
   }
@@ -178,7 +178,7 @@
     background: rgb(0 0 0 / 85%);
   }
 
-  .image-viewer :global(.frame-image) {
+  .image-viewer :global(.screen-image) {
     position: relative;
     display: block;
     inline-size: fit-content;
@@ -201,12 +201,12 @@
   }
 
   /* when NOT in grid mode */
-  .critique > :global(.frame > ul > li:last-child) {
+  .critique > :global(.screen > ul > li:last-child) {
     margin-block-end: 72px;
     max-width: 72ch;
   }
 
-  .critique > :global(.frame > ul > li) {
+  .critique > :global(.screen > ul > li) {
     max-width: 72ch;
     text-wrap: pretty;
   }
@@ -219,41 +219,41 @@
     }
 
     .critique.grid > :global(*),
-    .critique.grid > :global(.frame > *) {
+    .critique.grid > :global(.screen > *) {
       min-inline-size: 0;
       margin-block: 0;
     }
 
-    .critique.grid > :global(.frame) {
+    .critique.grid > :global(.screen) {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       gap: 120px;
       align-items: start;
     }
 
-    .critique.grid > :global(.frame > p) {
+    .critique.grid > :global(.screen > p) {
       grid-area: 1 / 2;
     }
 
     /* A sticky element is bounded by its parent, so each list stays beside its own image. */
-    .critique.grid > :global(.frame > ul) {
+    .critique.grid > :global(.screen > ul) {
       grid-area: 1 / 1;
       position: sticky;
       inset-block-start: 0;
     }
 
-    .critique.grid > :global(.frame img),
-    .critique.grid > :global(.frame .frame-image) {
+    .critique.grid > :global(.screen img),
+    .critique.grid > :global(.screen .screen-image) {
       max-inline-size: 100%;
       margin-block: 0;
     }
 
-    .critique.grid > :global(.frame > ul > li:first-child) {
+    .critique.grid > :global(.screen > ul > li:first-child) {
       margin-block-start: 0;
     }
 
     /* when in grid mode */
-    .critique.grid > :global(.frame > ul > li:last-child) {
+    .critique.grid > :global(.screen > ul > li:last-child) {
       padding-block-end: 1rem;
     }
   }

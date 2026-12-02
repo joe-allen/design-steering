@@ -27,7 +27,8 @@ const tempDir = () => {
 after(() => temps.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 const comment = (message) => ({
-  frame: '1. Frame A',
+  screen: '1. Frame A',
+  screen_image_path: 'screens/1-frame-a.png',
   comment_thread: '1',
   user: 'ada',
   message,

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "critiques": [
+    {
+      "pageUrl": "https://www.figma.com/design/XY2eSjEMts59QDwDlLZqXL/Steering?node-id=206-200",
+      "runName": "design-steering-projects-dogfeed-test",
+      "title": "design-steering-projects-dogfeed-test",
+      "folder": "design-steering-projects-dogfeed-test",
+      "digest": "sha256:284040afd39a6487c5876d61fbe98e966e6668510a9410b58a14042409ee95e9"
+    },
+    {
+      "pageUrl": "https://www.figma.com/design/XY2eSjEMts59QDwDlLZqXL/Steering?node-id=206-200",
+      "runName": "design-steering-projects-dogfeed-test-2",
+      "title": "design-steering-projects-dogfeed-test-2",
+      "folder": "design-steering-projects-dogfeed-test-2",
+      "digest": "sha256:8f8e3abcb84320a0ba15291463b39b6d832c58ef6d5dce4ea7a07e05a784c8e0"
+    }
+  ]
+}

@@ -37,3 +37,15 @@ export function pushRun(id, revision, settings, onEvent) {
 export const copyRun = (id, dest) => invoke('copy_run', { id, dest });
 export const deleteRun = (id) => invoke('delete_run', { id });
 export const deleteAllRuns = () => invoke('delete_all_runs');
+
+export const listPages = () => invoke('list_pages');
+export const readProject = (path) => invoke('read_project', { path });
+export const saveProject = (path, links) => invoke('save_project', { path, links });
+export const replaceCopy = (path, link) => invoke('replace_copy', { path, link });
+export const saveProjectAs = (from, to, links, mode) => invoke('save_project_as', { from, to, links, mode });
+export const updateLinkedProjects = (runId, paths) => invoke('update_linked_projects', { runId, paths });
+export const lintDesign = (path, nodePath) => invoke('lint_design', { path, nodePath: nodePath || null });
+export const createDesignMd = (path, content) => invoke('create_design_md', { path, content });
+export const listStarters = (nodePath) => invoke('list_starters', { nodePath: nodePath || null });
+export const useStarter = (path, id, nodePath) => invoke('use_starter', { path, id, nodePath: nodePath || null });
+export const openProjectItem = (path, name) => invoke('open_project_item', { path, name });

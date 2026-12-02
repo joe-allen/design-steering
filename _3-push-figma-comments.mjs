@@ -87,8 +87,8 @@ function snapshotRoots(rows, fileKey) {
       row.id === '..' ||
       !Object.hasOwn(row, 'parent_id') ||
       typeof row.has_done_reaction !== 'boolean' ||
-      typeof row.frame !== 'string' ||
-      !row.frame.trim() ||
+      typeof row.screen !== 'string' ||
+      !row.screen.trim() ||
       typeof row.comment_thread !== 'string' ||
       !row.comment_thread.trim() ||
       typeof row.message !== 'string' ||
@@ -103,7 +103,7 @@ function snapshotRoots(rows, fileKey) {
   for (const row of rows) {
     if (row.parent_id === null) continue;
     const root = typeof row.parent_id === 'string' && roots.get(row.parent_id);
-    if (!root || root.frame !== row.frame || root.comment_thread !== row.comment_thread) {
+    if (!root || root.screen !== row.screen || root.comment_thread !== row.comment_thread) {
       throw new PushError(`The run has invalid Figma thread metadata. ${FRESH_RUN}`);
     }
   }

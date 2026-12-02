@@ -165,7 +165,7 @@ Rust runs the helper outside the run lock and writes the result with `create_new
 
 - `version: alpha` and `name`;
 - `colors`: primary, plus whichever optional colors were given;
-- `typography`: `h1` and `body-md`, defaulting to "Inter";
+- `typography`: `h1` and `body-md`, defaulting to "Avenir Next";
 - `rounded` and `spacing`;
 - one `button-primary` component that references `{colors.primary}`, with a text color of `#FFFFFF` or `#111111`, whichever contrasts more.
 

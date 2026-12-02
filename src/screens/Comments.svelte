@@ -5,10 +5,12 @@
   import LoadingLogo from '../components/LoadingLogo.svelte';
   import { copyRun } from '../lib/api.js';
   import { modal } from '../lib/modal.js';
+  import { projectName } from '../lib/projects.js';
   import {
     backToComments,
     cancelPushReview,
     confirmPush,
+    dismissProjectUpdates,
     getComments,
     lockCritique,
     navigateTo,
@@ -22,6 +24,13 @@
     toggleCritiqueLayout as updateLayout,
     unlockCritique,
   } from '../lib/session.svelte.js';
+
+  const skipReasons = {
+    changed: 'its copy was changed',
+    'missing-folder': 'its folder was not found',
+    'unreadable-manifest': 'design-steering.json cannot be read',
+  };
+  const skipReason = (update) => skipReasons[update.status] ?? update.message ?? 'it could not be updated';
 
   async function download() {
     try {
@@ -44,7 +53,7 @@
 
   function threadLabel(rootId) {
     const thread = session.threadInfo?.threads.find((item) => item.rootId === rootId);
-    return thread ? `${thread.frame} — Pin ${thread.pin} (thread ${thread.rootId})` : `Thread ${rootId}`;
+    return thread ? `${thread.screen} — Pin ${thread.pin} (thread ${thread.rootId})` : `Thread ${rootId}`;
   }
 
   function dismissReviewOnOutsideClick(event) {
@@ -118,6 +127,19 @@
     <pre class="log muted" aria-label="Output">{session.log.join('\n')}</pre>
   {/if}
   {#if session.notice}<pre class="log muted" aria-label="Output">{session.notice}</pre>{/if}
+  {#if session.projectUpdates}
+    {@const updated = session.projectUpdates.filter((update) => update.status === 'updated')}
+    {@const skipped = session.projectUpdates.filter((update) => update.status !== 'updated')}
+    <div class="project-notice" role="status" aria-label="Linked projects">
+      {#if updated.length}
+        <p>Updated in {updated.map((update) => projectName(update.path)).join(', ')}.</p>
+      {/if}
+      {#each skipped as update (update.path)}
+        <p>Skipped {projectName(update.path)}: {skipReason(update)}</p>
+      {/each}
+      <button type="button" class="link" onclick={dismissProjectUpdates}>Dismiss</button>
+    </div>
+  {/if}
 
   {#if session.pendingCandidate}
     <section class="partial-decision" aria-labelledby="partial-decision-heading">
@@ -583,6 +605,15 @@
     font: inherit;
     font-size: 12px;
     cursor: pointer;
+  }
+
+  .project-notice {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .project-notice p {
+    margin-block: 0 4px;
   }
 
   .log {

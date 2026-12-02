@@ -20,6 +20,8 @@ vi.mock('./lib/api.js', () => ({
   retryUncertain: vi.fn(),
   pushRun: vi.fn(),
   copyRun: vi.fn(),
+  listPages: vi.fn(),
+  readProject: vi.fn(),
 }));
 
 const navItem = (name) => screen.getByRole('button', { name });
@@ -32,12 +34,26 @@ describe('navigation shell', () => {
     expect(navItem('History').getAttribute('aria-current')).toBeNull();
   });
 
+  test('lists the sidebar in order: Comments, Projects, History, Settings', () => {
+    render(App);
+    expect([...document.querySelectorAll('.nav-item')].map((item) => item.textContent.trim())).toEqual([
+      'Comments',
+      'Projects',
+      'History',
+      'Settings',
+    ]);
+  });
+
   test('switching screens shows the screen and moves the active marker', async () => {
     render(App);
     await userEvent.click(navItem('History'));
     expect(screen.getByRole('heading', { name: 'History' })).toBeTruthy();
     expect(navItem('History').getAttribute('aria-current')).toBe('page');
     expect(navItem('Comments').getAttribute('aria-current')).toBeNull();
+
+    await userEvent.click(navItem('Projects'));
+    expect(screen.getByRole('heading', { name: 'Projects' })).toBeTruthy();
+    expect(navItem('Projects').getAttribute('aria-current')).toBe('page');
 
     await userEvent.click(navItem('Settings'));
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();

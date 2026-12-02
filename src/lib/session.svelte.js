@@ -12,6 +12,7 @@ import {
   retryUncertain,
   savePartialExport as savePartialExportCommand,
   startRun,
+  updateLinkedProjects,
   discardPartialExport as discardPartialExportCommand,
 } from './api.js';
 import {
@@ -22,10 +23,13 @@ import {
   rememberPage,
   saveCritiqueLayout,
 } from './settings.js';
+import { listProjects } from './projects.js';
 
 /** State that must survive switching screens: what is shown, the form draft, and the run in progress. */
 export const session = $state({
   screen: 'comments',
+  // The project open on the Projects screen, so coming back from a pull shows it again.
+  projectPath: null,
   run: null,
   pendingCandidate: null,
   critiqueLayout: 'single',
@@ -41,6 +45,8 @@ export const session = $state({
   errorNeedsSettings: false,
   urlError: null,
   notice: null,
+  // What the last run did to linked projects; null when no project links the page.
+  projectUpdates: null,
   threadInfo: null,
   outbox: null,
   actionsError: null,
@@ -160,6 +166,20 @@ export async function toggleCritiqueLayout() {
   }
 }
 
+/** Brings the linked copies in saved projects up to date after a run was saved. */
+async function updateProjects(runId) {
+  try {
+    const paths = (await listProjects()).map((project) => project.path);
+    if (paths.length === 0) return;
+    const updates = await updateLinkedProjects(runId, paths);
+    session.projectUpdates = updates.length > 0 ? updates : null;
+  } catch (error) {
+    session.projectUpdates = [{ path: 'Projects', status: 'error', message: String(error) }];
+  }
+}
+
+export const dismissProjectUpdates = () => (session.projectUpdates = null);
+
 export async function openRun(id) {
   if (session.pendingCandidate) return;
   if (session.run && !(await finishLocalChanges())) return;
@@ -187,6 +207,7 @@ async function performRun({ pageUrl, runName }, { remember }) {
   session.errorNeedsSettings = false;
   session.urlError = null;
   session.notice = null;
+  session.projectUpdates = null;
   session.log = [];
   session.step = null;
 
@@ -221,6 +242,7 @@ async function performRun({ pageUrl, runName }, { remember }) {
     });
     if (outcome?.kind === 'completed' && outcome.runId) {
       await openRun(outcome.runId);
+      await updateProjects(outcome.runId);
     } else if (outcome?.kind === 'partialCandidate' && outcome.candidateId && outcome.summary) {
       session.pendingCandidate = {
         candidateId: outcome.candidateId,
@@ -253,6 +275,7 @@ export async function savePartialExport() {
     });
     session.pendingCandidate = null;
     await openRun(id);
+    await updateProjects(id);
   } catch (error) {
     session.pendingCandidate = null;
     session.error = String(error);
@@ -295,6 +318,14 @@ export async function syncRun() {
     return;
   }
   await performRun(source, { remember: false });
+}
+
+/** Pulls a project's linked page again from the URL and run name recorded in the link. */
+export async function pullLinkedPage({ pageUrl, runName }) {
+  if (session.running || session.queueBusy || session.pendingCandidate) return;
+  await navigateTo('comments');
+  if (session.screen !== 'comments') return;
+  await performRun({ pageUrl, runName }, { remember: false });
 }
 
 export async function startNewPage() {

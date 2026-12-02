@@ -13,8 +13,8 @@
  * Notes:
  * - A run folder is created by _1-fetch-figma-comments.mjs and holds the JSON, source.json and screens/.
  * - The heading is the run name as given to fetch, else the Figma page name (the title in source.json), else "Design critique".
- * - Comments are grouped by `frame`, in first-seen order.
- * - Each frame is matched to ./screens/<n>-*.png by its leading number, because slugs repeat (81/82/83).
+ * - Comments are grouped by `screen`, in first-seen order.
+ * - Each screen's image is the PNG named by its rows' `screen_image_path` (inside screens/), if the file exists.
  * - A run folder without screens/ (fetched with --images=false) lists every comment under "## General comments".
  * - Resolved comments (resolved_at set) get a "[Resolved]" suffix.
  * - Each bullet starts with its `comment_thread` ID, which is the pin number shown on the Figma image.
@@ -140,19 +140,17 @@ function renderPartialWarning(report) {
   return sections.join('\n\n');
 }
 
-const imagesByNumber = new Map();
-const framesDir = join(runDir, 'screens');
-if (existsSync(framesDir)) {
-  for (const file of readdirSync(framesDir)) {
-    const match = /^(\d+)-.+\.png$/i.exec(file);
-    if (match) imagesByNumber.set(Number(match[1]), file);
-  }
+// The image path comes from fetch; accept only a PNG directly inside screens/ that exists.
+const IMAGE_PATH = /^screens\/([A-Za-z0-9_-][A-Za-z0-9._-]*\.png)$/;
+function imageFor(items) {
+  const file = IMAGE_PATH.exec(items.find((item) => item.screen_image_path)?.screen_image_path ?? '')?.[1];
+  return file && existsSync(join(runDir, 'screens', file)) ? file : null;
 }
 
 const frames = new Map();
 for (const comment of comments) {
-  if (!frames.has(comment.frame)) frames.set(comment.frame, []);
-  frames.get(comment.frame).push(comment);
+  if (!frames.has(comment.screen)) frames.set(comment.screen, []);
+  frames.get(comment.screen).push(comment);
 }
 
 function renderComment(
@@ -198,7 +196,7 @@ const general = [];
 
 for (const [frame, items] of frames) {
   const number = Number(/^(\d+)\./.exec(frame)?.[1]);
-  const image = imagesByNumber.get(number);
+  const image = imageFor(items);
   const body = renderThreads(items);
   if (image) {
     withImage.push(

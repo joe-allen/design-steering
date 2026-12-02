@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/joe-allen/design-steering/compare/v0.3.0...v0.4.0) (2026-12-01)
+
+
+### Features
+
+* **runner:** order frames by lowest pin, show app version, fold titl… ([#17](https://github.com/joe-allen/design-steering/issues/17)) ([158299d](https://github.com/joe-allen/design-steering/commit/158299dca63a084199e300adb331a51e662e9f43))
+* **viewer:** draw pin circles over clean frame images ([#15](https://github.com/joe-allen/design-steering/issues/15)) ([ac02535](https://github.com/joe-allen/design-steering/commit/ac025352d63df4252f27ab81040ac46b9bb22ff2))
+
 ## [0.3.0](https://github.com/joe-allen/design-steering/compare/v0.2.0...v0.3.0) (2026-11-25)
 
 

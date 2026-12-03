@@ -28,4 +28,4 @@ No. The check runs the bundled DESIGN.md linter locally with Node, so it needs n
 
 ### What happens to projects if I delete runs?
 
-Nothing. Deleting runs in History does not change any project, its links, or the critique copies in its folder. **Pull from Figma** on a link creates a new run when you need one.
+Nothing. Deleting runs in Critiques does not change any project, its links, or the critique copies in its folder. **Pull from Figma** on a link creates a new run when you need one.

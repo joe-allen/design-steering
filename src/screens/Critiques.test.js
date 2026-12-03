@@ -24,7 +24,7 @@ vi.mock('../lib/api.js', () => ({
 
 const { deleteAllRuns, deleteRun, listRuns, readRun } = await import('../lib/api.js');
 const { session } = await import('../lib/session.svelte.js');
-const { default: History } = await import('./History.svelte');
+const { default: History } = await import('./Critiques.svelte');
 
 const at = (iso) => new Date(iso).getTime();
 const RUNS = [
@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.mocked(deleteRun).mockImplementation(async (id) => void (onDisk = onDisk.filter((run) => run.id !== id)));
   vi.mocked(deleteAllRuns).mockImplementation(async () => void (onDisk = []));
   Object.assign(session, {
-    screen: 'history',
+    screen: 'critiques',
     run: null,
     newPage: false,
     draft: { pageUrl: '', runName: '' },
@@ -70,20 +70,20 @@ const entries = () =>
   );
 const button = (name) => screen.getByRole('button', { name });
 
-describe('History screen', () => {
+describe('Critiques screen', () => {
   test('lists runs in the order given, each labelled with date and name', async () => {
     render(History);
     await screen.findByRole('list');
     expect(entries()).toEqual(['2026-11-10 checkout', '2026-11-01 home', '2026-10-01 Home']);
   });
 
-  test('labels partial runs in History', async () => {
+  test('labels partial runs in the Critiques list', async () => {
     render(History);
     await screen.findByText('Partial export');
     expect(screen.getByText('Partial export').closest('li').textContent).toContain('Home');
   });
 
-  test('opening a partial History entry restores its partial metadata', async () => {
+  test('opening a partial Critiques entry restores its partial metadata', async () => {
     vi.mocked(readRun).mockResolvedValue({
       id: 'Home-design-critique-1',
       dir: '/d',
@@ -95,7 +95,7 @@ describe('History screen', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: /2026-10-01.*Home.*Partial export/ }));
 
-    await waitFor(() => expect(session.screen).toBe('comments'));
+    await waitFor(() => expect(session.screen).toBe('critique'));
     expect(session.run.partial).toBe(true);
     expect(session.run.markdown).toContain('## Partial export');
   });
@@ -121,12 +121,12 @@ describe('History screen', () => {
   test('shows a message when there are no runs yet', async () => {
     onDisk = [];
     render(History);
-    expect((await screen.findByText(/No runs yet/)).textContent).toContain('Get comments');
+    expect((await screen.findByText(/No runs yet/)).textContent).toContain('Get critique');
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove all' })).toBeNull();
   });
 
-  test('selecting an entry opens that run on the Comments screen', async () => {
+  test('selecting an entry opens that run on the Critique screen', async () => {
     vi.mocked(readRun).mockResolvedValue({
       id: 'home-design-critique',
       dir: '/d',
@@ -135,7 +135,7 @@ describe('History screen', () => {
     });
     render(History);
     await userEvent.click(await screen.findByRole('button', { name: '2026-11-01 home' }));
-    await vi.waitFor(() => expect(session.screen).toBe('comments'));
+    await vi.waitFor(() => expect(session.screen).toBe('critique'));
     expect(readRun).toHaveBeenCalledWith('home-design-critique');
     expect(session.run.id).toBe('home-design-critique');
   });
@@ -185,7 +185,7 @@ describe('removing runs', () => {
     expect(disk.get('token')).toBe('figd_secret');
   });
 
-  test('removing the displayed run clears it from Comments', async () => {
+  test('removing the displayed run clears it from Critique', async () => {
     session.run = { id: 'home-design-critique', dir: '/d', markdown: '# x', source: null };
     render(History);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove 2026-11-01 home' }));

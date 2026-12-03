@@ -41,7 +41,8 @@ async function update(change) {
 }
 
 export async function listProjects() {
-  return (await readAll()).projects;
+  const { projects } = await readAll();
+  return [...projects].sort((a, b) => (b.usedMs ?? 0) - (a.usedMs ?? 0));
 }
 
 /** Adds a folder unless it is already listed. Returns the project either way. */
@@ -51,7 +52,7 @@ export async function addProject(path) {
   await update((projects) => {
     project = projects.find((item) => item.path === normalized);
     if (project) return projects;
-    project = { path: normalized, draft: [], saved: null };
+    project = { path: normalized, draft: [], saved: null, usedMs: Date.now() };
     return [...projects, project];
   });
   return project;
@@ -64,6 +65,9 @@ export async function removeProject(path) {
 function patch(path, changes) {
   return update((projects) => projects.map((item) => (item.path === path ? { ...item, ...changes } : item)));
 }
+
+/** Marks a project as just edited, so it sorts first. */
+export const touchProject = (path) => patch(path, { usedMs: Date.now() });
 
 /** The links the user is editing, not yet written to the folder. */
 export async function setDraft(path, links) {
@@ -79,6 +83,13 @@ export async function setSaved(path, links, manifestDigest) {
 export async function setLinks(path, links, manifestDigest) {
   const plain = links.map(plainLink);
   await patch(path, { draft: plain, saved: { links: plain, manifestDigest: manifestDigest ?? null } });
+}
+
+/** Keeps projects whose name or folder path contains the text, ignoring case. */
+export function filterProjects(projects, query) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return projects;
+  return projects.filter((project) => projectName(project.path).toLowerCase().includes(needle));
 }
 
 /** Points a project at another folder after Save As, dropping any entry already listed for it. */

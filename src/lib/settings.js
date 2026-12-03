@@ -32,7 +32,7 @@ export async function saveSettings(settings) {
   await store.save();
 }
 
-/** The last page URL used for a run started from the Comments form. */
+/** The last page URL used for a run started from the Critique form. */
 export async function loadLastPage() {
   const store = await load(FILE, { autoSave: false });
   return (await store.get(PAGE_KEY)) ?? '';

@@ -7,11 +7,11 @@
   import { modal } from '../lib/modal.js';
   import { projectName } from '../lib/projects.js';
   import {
-    backToComments,
+    backToCritique,
     cancelPushReview,
     confirmPush,
     dismissProjectUpdates,
-    getComments,
+    getCritique,
     lockCritique,
     navigateTo,
     readyUpdateCount,
@@ -105,9 +105,9 @@
                 type="button"
                 class="action"
                 disabled={Boolean(session.pendingCandidate)}
-                onclick={backToComments}
+                onclick={backToCritique}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Back to Comments
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Back to critique
               </button>
             </div>
           </div>
@@ -175,7 +175,7 @@
 
   {#if !session.running}
     {#if showForm}
-      <form class="center page-form" onsubmit={(event) => (event.preventDefault(), getComments())}>
+      <form class="center page-form" onsubmit={(event) => (event.preventDefault(), getCritique())}>
         <label>
           <span>Page URL (Figma)</span>
           <input
@@ -200,7 +200,7 @@
             placeholder="Defaults to Figma's page name"
           />
         </label>
-        <button type="submit" class="action" disabled={Boolean(session.pendingCandidate)}>Get comments</button>
+        <button type="submit" class="action" disabled={Boolean(session.pendingCandidate)}>Get critique</button>
       </form>
     {:else}
       <div class="toolbar">

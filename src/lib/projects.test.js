@@ -6,6 +6,7 @@ vi.mock('@tauri-apps/plugin-store', async () => import('../test/fake-store.js'))
 const {
   addProject,
   draftChanged,
+  filterProjects,
   isUnsaved,
   listProjects,
   projectName,
@@ -14,6 +15,7 @@ const {
   setDraft,
   setLinks,
   setSaved,
+  touchProject,
 } = await import('./projects.js');
 
 const HOME = { pageUrl: 'https://www.figma.com/design/A/f?node-id=1-1', runName: 'home', title: 'Home' };
@@ -23,12 +25,53 @@ beforeEach(() => disk.clear());
 
 describe('project list', () => {
   test('adds, deduplicates by path, and removes', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
     await addProject('/code/acme-web');
     await addProject('/code/acme-web/');
+    vi.setSystemTime(2000);
     await addProject('/code/acme-mobile');
-    expect((await listProjects()).map((project) => project.path)).toEqual(['/code/acme-web', '/code/acme-mobile']);
+    vi.useRealTimers();
+    expect((await listProjects()).map((project) => project.path)).toEqual(['/code/acme-mobile', '/code/acme-web']);
     await removeProject('/code/acme-web');
     expect((await listProjects()).map((project) => project.path)).toEqual(['/code/acme-mobile']);
+  });
+
+  test('lists most recently used first, with an entry lacking usedMs last', async () => {
+    disk.set('projects', {
+      version: 1,
+      projects: [
+        { path: '/code/old', draft: [], saved: null },
+        { path: '/code/a', draft: [], saved: null, usedMs: 10 },
+        { path: '/code/b', draft: [], saved: null, usedMs: 20 },
+      ],
+    });
+    expect((await listProjects()).map((project) => project.path)).toEqual(['/code/b', '/code/a', '/code/old']);
+    await touchProject('/code/old');
+    expect((await listProjects())[0].path).toBe('/code/old');
+  });
+
+  test('only adding a project or touching it after an edit changes its place in the list', async () => {
+    disk.set('projects', {
+      version: 1,
+      projects: [
+        { path: '/code/a', draft: [], saved: null, usedMs: 5 },
+        { path: '/code/b', draft: [], saved: null, usedMs: 9 },
+      ],
+    });
+    await setLinks('/code/a', [HOME], 'd');
+    await setSaved('/code/a', [HOME], 'e');
+    expect((await listProjects()).map((p) => p.path)).toEqual(['/code/b', '/code/a']);
+    await touchProject('/code/a');
+    expect((await listProjects())[0].path).toBe('/code/a');
+  });
+
+  test('filters by name and by path, and returns nothing when none match', () => {
+    const list = [{ path: '/work/Acme-Web' }, { path: '/code/mobile' }];
+    expect(filterProjects(list, ' acme ').map((p) => p.path)).toEqual(['/work/Acme-Web']);
+    expect(filterProjects(list, '/code').map((p) => p.path)).toEqual(['/code/mobile']);
+    expect(filterProjects(list, 'zzz')).toEqual([]);
+    expect(filterProjects(list, '')).toBe(list);
   });
 
   test('names a project after its folder', () => {

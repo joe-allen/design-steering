@@ -36,7 +36,7 @@
   {#if error}
     <p class="note error" role="alert">{error}</p>
   {:else if loaded && pages.length === 0}
-    <p class="note">No critiques can be linked yet. Use “Get comments” to create one.</p>
+    <p class="note">No critiques can be linked yet. Use “Get critique” to create one.</p>
   {:else}
     <ul>
       {#each pages as page (linkKey(page))}

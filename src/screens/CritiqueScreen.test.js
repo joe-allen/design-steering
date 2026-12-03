@@ -45,7 +45,7 @@ const {
   pushRun,
 } = await import('../lib/api.js');
 const { initSession, openRun, session, removeRun } = await import('../lib/session.svelte.js');
-const { default: Comments } = await import('./Comments.svelte');
+const { default: CritiqueScreen } = await import('./CritiqueScreen.svelte');
 
 const PAGE_A = 'https://www.figma.com/design/A/f?node-id=1-1';
 const PAGE_B = 'https://www.figma.com/design/B/f?node-id=2-2';
@@ -71,7 +71,7 @@ const RUN = makeRun('home-design-critique', PAGE_A);
 
 function resetSession() {
   Object.assign(session, {
-    screen: 'comments',
+    screen: 'critique',
     run: null,
     pendingCandidate: null,
     newPage: false,
@@ -138,26 +138,26 @@ const urlInput = () => screen.getByLabelText(/Page URL \(Figma\)/);
 const nameInput = () => screen.getByLabelText(/Page name/);
 
 describe('page input form', () => {
-  test('first launch shows the form with Get comments and no Back control', () => {
-    render(Comments);
+  test('first launch shows the form with Get critique and no Back control', () => {
+    render(CritiqueScreen);
     expect(urlInput().value).toBe('');
     expect(nameInput().value).toBe('');
-    expect(button('Get comments')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Back to Comments' })).toBeNull();
+    expect(button('Get critique')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Back to critique' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Pull from Figma' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Two-column layout' })).toBeNull();
   });
 
   test('the URL is pre-filled from the last page used and the run name starts empty', () => {
     session.draft = { pageUrl: PAGE_A, runName: '' };
-    render(Comments);
+    render(CritiqueScreen);
     expect(urlInput().value).toBe(PAGE_A);
     expect(nameInput().value).toBe('');
   });
 
   test('a missing URL shows a message next to the input and starts nothing', async () => {
-    render(Comments);
-    await userEvent.click(button('Get comments'));
+    render(CritiqueScreen);
+    await userEvent.click(button('Get critique'));
     const message = await screen.findByText(/page URL is missing/);
     expect(urlInput().closest('label').contains(message)).toBe(true);
     expect(startRun).not.toHaveBeenCalled();
@@ -166,9 +166,9 @@ describe('page input form', () => {
 
   test('a missing token points to Settings and starts nothing', async () => {
     disk.delete('token');
-    render(Comments);
+    render(CritiqueScreen);
     await userEvent.type(urlInput(), PAGE_A);
-    await userEvent.click(button('Get comments'));
+    await userEvent.click(button('Get critique'));
     expect((await screen.findByRole('alert')).textContent).toContain('token is missing');
     expect(startRun).not.toHaveBeenCalled();
 
@@ -185,14 +185,14 @@ describe('page input form', () => {
     });
     vi.mocked(readRun).mockResolvedValue(RUN);
 
-    render(Comments);
+    render(CritiqueScreen);
     await userEvent.type(urlInput(), PAGE_A);
     await userEvent.type(nameInput(), 'home');
-    await userEvent.click(button('Get comments'));
+    await userEvent.click(button('Get critique'));
 
     await screen.findByText(/Page: "Home"/);
     expect(screen.getByRole('status').textContent).toContain('Fetching comments from Figma');
-    expect(screen.queryByRole('button', { name: 'Get comments' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Get critique' })).toBeNull();
     expect(screen.queryByLabelText(/Page URL \(Figma\)/)).toBeNull();
     expect(vi.mocked(startRun).mock.calls[0][0]).toMatchObject({
       token: 'figd_secret',
@@ -211,7 +211,7 @@ describe('page input form', () => {
     expect(screen.queryByText(/figd_secret/)).toBeNull();
   });
 
-  test('Get comments presents a candidate summary and Save opens the accepted partial critique', async () => {
+  test('Get critique presents a candidate summary and Save opens the accepted partial critique', async () => {
     vi.mocked(startRun).mockResolvedValue(partial);
     vi.mocked(savePartialExport).mockResolvedValue('partial-design-critique');
     vi.mocked(readRun).mockResolvedValue({
@@ -220,15 +220,15 @@ describe('page input form', () => {
       partial: true,
     });
 
-    render(Comments);
+    render(CritiqueScreen);
     await userEvent.type(urlInput(), PAGE_A);
-    await userEvent.click(button('Get comments'));
+    await userEvent.click(button('Get critique'));
 
     expect(await screen.findByRole('heading', { name: 'Review partial export' })).toBeTruthy();
     expect(screen.getByText(/2 confirmed threads/)).toBeTruthy();
     expect(screen.getByText('Screenshot (bad-layer)')).toBeTruthy();
     expect(screen.getByText('Not checked (unknown-layer)')).toBeTruthy();
-    expect(button('Get comments').disabled).toBe(true);
+    expect(button('Get critique').disabled).toBe(true);
 
     await userEvent.click(button('Save partial export'));
 
@@ -241,7 +241,7 @@ describe('page input form', () => {
     session.run = RUN;
     vi.mocked(startRun).mockResolvedValue(partial);
     vi.mocked(discardPartialExport).mockResolvedValue(undefined);
-    render(Comments);
+    render(CritiqueScreen);
 
     await userEvent.click(button('Pull from Figma'));
 
@@ -261,13 +261,13 @@ describe('page input form', () => {
 
   test('a failed run shows the error, no critique, and keeps what was typed', async () => {
     vi.mocked(startRun).mockRejectedValue('Figma returned 403: the token is invalid.');
-    render(Comments);
+    render(CritiqueScreen);
     await userEvent.type(urlInput(), PAGE_A);
-    await userEvent.click(button('Get comments'));
+    await userEvent.click(button('Get critique'));
     expect((await screen.findByRole('alert')).textContent).toContain('Figma returned 403');
     expect(session.run).toBeNull();
     expect(urlInput().value).toBe(PAGE_A);
-    expect(button('Get comments').disabled).toBe(false);
+    expect(button('Get critique').disabled).toBe(false);
   });
 
   test('a streamed failure replaces the live output with a single error message', async () => {
@@ -279,9 +279,9 @@ describe('page input form', () => {
       onEvent({ kind: 'log', line: 'Reading Figma comments...' });
       return new Promise((_resolve, reject) => (fail = reject));
     });
-    render(Comments);
+    render(CritiqueScreen);
     await userEvent.type(urlInput(), PAGE_A);
-    await userEvent.click(button('Get comments'));
+    await userEvent.click(button('Get critique'));
 
     expect((await screen.findByLabelText('Output')).textContent).toContain('Reading Figma comments...');
     expect(screen.queryByRole('alert')).toBeNull();
@@ -315,7 +315,7 @@ describe('critique layout', () => {
     vi.mocked(startRun).mockResolvedValue(completed(newId));
 
     await initSession();
-    render(Comments);
+    render(CritiqueScreen);
     await openRun(oldId);
 
     expect(screen.getByText('Partial export', { selector: 'p.partial-label' })).toBeTruthy();
@@ -342,7 +342,7 @@ describe('critique layout', () => {
 
   test('the toggle persists both modes across reinitialization without changing the critique or fetching', async () => {
     session.run = RUN;
-    const view = render(Comments);
+    const view = render(CritiqueScreen);
     const toggle = button('Two-column layout');
     expect(toggle.disabled).toBe(true);
     await initSession();
@@ -361,7 +361,7 @@ describe('critique layout', () => {
     resetSession();
     session.run = RUN;
     await initSession();
-    render(Comments);
+    render(CritiqueScreen);
     const restoredToggle = button('Two-column layout');
     expect(restoredToggle.getAttribute('aria-pressed')).toBe('true');
     const restoredCritique = screen.getByRole('heading', { name: 'Design critique' }).closest('.critique');
@@ -386,7 +386,7 @@ describe('image viewer', () => {
       ...RUN,
       markdown: ['First', 'Second', 'Third'].map((name, i) => `![${name}](./screens/${i + 1}-frame.png)`).join('\n\n'),
     };
-    render(Comments);
+    render(CritiqueScreen);
     const first = button('View First full size');
     const opener = button('View Second full size');
     const third = button('View Third full size');
@@ -418,7 +418,7 @@ describe('image viewer', () => {
       markdown: '![Home](./screens/1-home.png)',
       pins: { images: { '1-home.png': { width: 200, height: 100, pins: [pin] } } },
     };
-    const { container } = render(Comments);
+    const { container } = render(CritiqueScreen);
     const inline = container.querySelector('.critique svg.pin-overlay');
     expect(inline.querySelector('text').textContent).toBe('7');
 
@@ -438,7 +438,7 @@ describe('toolbar and New page', () => {
     session.draft.pageUrl = PAGE_B;
     vi.mocked(startRun).mockResolvedValue(completed('home-design-critique-1'));
     vi.mocked(readRun).mockResolvedValue(makeRun('home-design-critique-1', PAGE_A));
-    render(Comments);
+    render(CritiqueScreen);
 
     await userEvent.click(button('Pull from Figma'));
 
@@ -454,12 +454,12 @@ describe('toolbar and New page', () => {
       return new Promise((resolve) => (finish = resolve));
     });
     vi.mocked(readRun).mockResolvedValue(makeRun('home-design-critique-1', PAGE_A));
-    render(Comments);
+    render(CritiqueScreen);
 
     await userEvent.click(button('Pull from Figma'));
 
     expect((await screen.findByRole('status')).textContent).toContain('Generating the critique');
-    for (const name of ['Get comments', 'Pull from Figma', 'New page', 'Download markdown', 'Back to Comments']) {
+    for (const name of ['Get critique', 'Pull from Figma', 'New page', 'Download markdown', 'Back to critique']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
 
@@ -471,27 +471,27 @@ describe('toolbar and New page', () => {
 
   test('Sync on a run with no recorded page says to use New page', async () => {
     session.run = makeRun('old-design-critique', null);
-    render(Comments);
+    render(CritiqueScreen);
     await userEvent.click(button('Pull from Figma'));
     expect((await screen.findByRole('alert')).textContent).toContain('Use New page');
     expect(startRun).not.toHaveBeenCalled();
   });
 
-  test('New page shows the form with only Back to Comments; Back returns the same critique without fetching', async () => {
+  test('New page shows the form with only Back to critique; Back returns the same critique without fetching', async () => {
     session.run = RUN;
     session.draft = { pageUrl: PAGE_B, runName: 'typed' };
-    render(Comments);
+    render(CritiqueScreen);
 
     await userEvent.click(button('New page'));
     expect(urlInput().value).toBe(PAGE_B);
     expect(nameInput().value).toBe('');
-    expect(button('Back to Comments')).toBeTruthy();
+    expect(button('Back to critique')).toBeTruthy();
     for (const name of ['New page', 'Pull from Figma', 'Download markdown']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(screen.queryByText(/Comment in home-design-critique/)).toBeNull();
 
-    await userEvent.click(button('Back to Comments'));
+    await userEvent.click(button('Back to critique'));
     expect(screen.getByText(/Comment in home-design-critique/)).toBeTruthy();
     expect(button('Pull from Figma')).toBeTruthy();
     expect(startRun).not.toHaveBeenCalled();
@@ -499,47 +499,47 @@ describe('toolbar and New page', () => {
 
   test('a failed new-page run keeps the form and values, and Back still returns to the earlier critique', async () => {
     session.run = RUN;
-    render(Comments);
+    render(CritiqueScreen);
     await userEvent.click(button('New page'));
     await userEvent.clear(urlInput());
     await userEvent.type(urlInput(), PAGE_B);
     await userEvent.type(nameInput(), 'other');
     vi.mocked(startRun).mockRejectedValue('Figma returned 404');
 
-    await userEvent.click(button('Get comments'));
+    await userEvent.click(button('Get critique'));
 
     expect((await screen.findByRole('alert')).textContent).toContain('404');
     expect(urlInput().value).toBe(PAGE_B);
     expect(nameInput().value).toBe('other');
-    await userEvent.click(button('Back to Comments'));
+    await userEvent.click(button('Back to critique'));
     expect(screen.getByText(/Comment in home-design-critique/)).toBeTruthy();
   });
 
   test('a successful new-page run replaces the critique', async () => {
     session.run = RUN;
-    render(Comments);
+    render(CritiqueScreen);
     await userEvent.click(button('New page'));
     await userEvent.clear(urlInput());
     await userEvent.type(urlInput(), PAGE_B);
     vi.mocked(startRun).mockResolvedValue(completed('other-design-critique'));
     vi.mocked(readRun).mockResolvedValue(makeRun('other-design-critique', PAGE_B));
 
-    await userEvent.click(button('Get comments'));
+    await userEvent.click(button('Get critique'));
 
     await screen.findByText(/Comment in other-design-critique/);
     expect(screen.queryByText(/Comment in home-design-critique\b/)).toBeNull();
   });
 
-  test('removing the displayed run from History returns Comments to the form', async () => {
+  test('removing the displayed run from the Critiques list returns the Critique screen to the form', async () => {
     session.run = RUN;
     vi.mocked(deleteRun).mockResolvedValue(undefined);
-    render(Comments);
+    render(CritiqueScreen);
     expect(button('Pull from Figma')).toBeTruthy();
 
     await removeRun('home-design-critique');
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Pull from Figma' })).toBeNull());
-    expect(button('Get comments')).toBeTruthy();
+    expect(button('Get critique')).toBeTruthy();
   });
 });
 
@@ -549,7 +549,7 @@ describe('download', () => {
     session.log = ['Earlier run finished.'];
     vi.mocked(open).mockResolvedValue('/Users/me/Desktop');
     vi.mocked(copyRun).mockRejectedValue('Permission denied');
-    render(Comments);
+    render(CritiqueScreen);
 
     await userEvent.click(button('Download markdown'));
 
@@ -667,7 +667,7 @@ describe('download', () => {
         .replace('\n\n- [x]', '\n- [x]');
       await actionsForRun([], { run: { ...RUN, markdown } });
       session.critiqueLayoutReady = true;
-      render(Comments);
+      render(CritiqueScreen);
 
       expectLocked();
       expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();
@@ -726,7 +726,7 @@ describe('download', () => {
       ].join('\n');
       await actionsForRun([], { run: { ...RUN, markdown }, info });
       session.critiqueLayoutReady = true;
-      render(Comments);
+      render(CritiqueScreen);
 
       expect(screen.getByText('Project introduction.')).toBeTruthy();
       expect(screen.getByRole('heading', { name: 'Background' })).toBeTruthy();
@@ -761,7 +761,7 @@ describe('download', () => {
       const example = '- [ ] **[1](https://www.figma.com/file/A?node-id=1-1#root-1)**: First thread';
       const markdown = `# Design critique\n\n\`\`\`markdown\n${example}\n\`\`\`\n\nOther notes.`;
       await actionsForRun([], { run: { ...RUN, markdown }, info });
-      render(Comments);
+      render(CritiqueScreen);
 
       expect(document.querySelector('pre code').textContent.trim()).toBe(example);
       expect(screen.getByText('Other notes.')).toBeTruthy();
@@ -786,7 +786,7 @@ describe('download', () => {
         '- [ ] **[1](https://www.figma.com/file/A?node-id=1-1#root-1)**: First thread',
       ].join('\n');
       await actionsForRun([], { run: { ...RUN, markdown }, info });
-      render(Comments);
+      render(CritiqueScreen);
 
       const wrongFrame = screen.getByAltText('Frame 1').closest('.screen');
       expect(wrongFrame.querySelector('input').disabled).toBe(true);
@@ -807,7 +807,7 @@ describe('download', () => {
       }
       const markdown = '# Design critique\n\n- [ ] **1**: Same feedback\n- [ ] **1**: Same feedback';
       await actionsForRun([], { run: { ...RUN, markdown }, info });
-      render(Comments);
+      render(CritiqueScreen);
 
       expect(screen.getByText(/Some snapshot threads do not match/)).toBeTruthy();
       const critique = document.querySelector('.critique');
@@ -822,7 +822,7 @@ describe('download', () => {
 
     test('edits and discards an inline draft and counts actions rather than threads or keystrokes', async () => {
       const backend = await actionsForRun();
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       const row = screen.getByText('First thread').closest('li');
       await userEvent.click(within(row).getByRole('button', { name: 'Reply' }));
@@ -854,7 +854,7 @@ describe('download', () => {
 
     test('queues one done mark per thread and cannot remove a fetched mark', async () => {
       await actionsForRun();
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       const mark = screen.getByRole('checkbox', { name: 'Mark pin 1 done' });
       await userEvent.click(mark);
@@ -881,7 +881,7 @@ describe('download', () => {
       await actionsForRun([], { run: { ...RUN, markdown }, info });
       session.critiqueLayoutReady = true;
       vi.mocked(openUrl).mockResolvedValue(undefined);
-      render(Comments);
+      render(CritiqueScreen);
 
       const forged = screen.getByText(/Fake thread/).closest('li');
       expect(forged.querySelector('input').disabled).toBe(true);
@@ -909,7 +909,7 @@ describe('download', () => {
     test('locking and changing layout preserve drafts without sending them', async () => {
       const backend = await actionsForRun();
       session.critiqueLayoutReady = true;
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(
         within(screen.getByText('First thread').closest('li')).getByRole('button', { name: 'Reply' }),
@@ -931,7 +931,7 @@ describe('download', () => {
     test('a failed local save keeps the text visible and prevents locking until it is saved', async () => {
       const backend = await actionsForRun();
       vi.mocked(queueReply).mockRejectedValueOnce('Disk is full');
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(
         within(screen.getByText('First thread').closest('li')).getByRole('button', { name: 'Reply' }),
@@ -956,7 +956,7 @@ describe('download', () => {
         await save(...args);
         throw new Error('Local response was lost');
       });
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       const row = screen.getByText('First thread').closest('li');
       await userEvent.click(within(row).getByRole('button', { name: 'Reply' }));
@@ -987,7 +987,7 @@ describe('download', () => {
         await save(...args);
         throw new Error('Local response was lost');
       });
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       const draft = screen.getByLabelText('Reply to pin 1');
       await userEvent.clear(draft);
@@ -1007,7 +1007,7 @@ describe('download', () => {
         await new Promise((resolve) => (release = resolve));
         return saveMark(...args);
       });
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       const row = screen.getByText('First thread').closest('li');
       await userEvent.click(within(row).getByRole('button', { name: 'Reply' }));
@@ -1033,7 +1033,7 @@ describe('download', () => {
         await new Promise((resolve) => (release = resolve));
         return save(...args);
       });
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(
         within(screen.getByText('First thread').closest('li')).getByRole('button', { name: 'Reply' }),
@@ -1057,7 +1057,7 @@ describe('download', () => {
         { id: 'action-1', rootId: 'root-1', kind: 'reply', status: 'pending', text: 'Keep this reply' },
       ]);
       const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(button('Save 1 update'));
       const review = await screen.findByRole('dialog', { name: 'Review changes' });
@@ -1082,7 +1082,7 @@ describe('download', () => {
       const backend = await actionsForRun([
         { id: 'action-1', rootId: 'root-1', kind: 'reply', status: 'pending', text: 'Keep this reply' },
       ]);
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(button('Save 1 update'));
       const review = await screen.findByRole('dialog', { name: 'Review changes' });
@@ -1109,7 +1109,7 @@ describe('download', () => {
         onEvent({ kind: 'step', step: 'push' });
         return new Promise((resolve) => (finish = resolve));
       });
-      render(Comments);
+      render(CritiqueScreen);
       expect(button('Pull from Figma')).toBeTruthy();
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(button('Save 2 updates'));
@@ -1169,7 +1169,7 @@ describe('download', () => {
       vi.mocked(readOutbox).mockImplementation(async (id) =>
         id === RUN.id ? backend.get() : { version: 1, revision: 0, actions: [] },
       );
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       expect(button('Save 1 update')).toBeTruthy();
       await userEvent.click(button('Lock critique'));
@@ -1185,7 +1185,7 @@ describe('download', () => {
       const backend = await actionsForRun([
         { id: 'action-1', rootId: 'root-1', kind: 'reply', status: 'pending', text: 'Reviewed reply' },
       ]);
-      render(Comments);
+      render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(button('Save 1 update'));
       const review = await screen.findByRole('dialog', { name: 'Review changes' });
@@ -1206,7 +1206,7 @@ describe('download', () => {
         { id: 'action-3', rootId: 'root-1', kind: 'done', status: 'rejected', error: 'Figma returned 403.' },
       ]);
       vi.mocked(openUrl).mockResolvedValue(undefined);
-      render(Comments);
+      render(CritiqueScreen);
       expect(screen.getByText(/Needs verification in Figma/)).toBeTruthy();
       await userEvent.click(button('Unlock critique'));
       expect(button('Save 1 update')).toBeTruthy();
@@ -1229,7 +1229,7 @@ describe('download', () => {
       vi.mocked(readThreads).mockResolvedValue(threadInfo);
       vi.mocked(readOutbox).mockRejectedValue('The outbox is malformed and was not changed.');
       await openRun(RUN.id);
-      render(Comments);
+      render(CritiqueScreen);
       expect(screen.getByRole('heading', { name: 'Design critique' })).toBeTruthy();
       expect(screen.getByText(/outbox is malformed/)).toBeTruthy();
       expect(button('Download markdown')).toBeTruthy();
@@ -1244,7 +1244,7 @@ describe('download', () => {
       });
       vi.mocked(readThreads).mockRejectedValue('Fetch a fresh run to queue actions.');
       await openRun(RUN.id);
-      render(Comments);
+      render(CritiqueScreen);
       expect(screen.getByText(/Old comment/)).toBeTruthy();
       expect(screen.getByText(/Fetch a fresh run/)).toBeTruthy();
       expect(button('Unlock critique').disabled).toBe(true);
@@ -1259,7 +1259,7 @@ describe('download', () => {
 
   test('copies the run to the chosen folder; cancelling copies nothing and shows no error', async () => {
     session.run = RUN;
-    render(Comments);
+    render(CritiqueScreen);
 
     vi.mocked(open).mockResolvedValueOnce(null);
     await userEvent.click(button('Download markdown'));
@@ -1281,7 +1281,7 @@ describe('linked project notice', () => {
       { path: '/code/acme-web', status: 'changed' },
       { path: '/code/gone', status: 'missing-folder' },
     ];
-    render(Comments);
+    render(CritiqueScreen);
     const notice = screen.getByRole('status', { name: 'Linked projects' });
     expect(within(notice).getByText('Updated in acme-mobile.')).toBeTruthy();
     expect(within(notice).getByText('Skipped acme-web: its copy was changed')).toBeTruthy();
@@ -1292,7 +1292,7 @@ describe('linked project notice', () => {
   });
 
   test('shows no notice when no project links the page', () => {
-    render(Comments);
+    render(CritiqueScreen);
     expect(screen.queryByRole('status', { name: 'Linked projects' })).toBeNull();
   });
 });

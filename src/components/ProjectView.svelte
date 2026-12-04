@@ -30,7 +30,11 @@
   import { openRun, pullLinkedPage, refreshNavigation, session } from '../lib/session.svelte.js';
   import LinkPages from './LinkPages.svelte';
 
+  import { ButtonGroup, Button, DropdownMenu } from '$lib/components';
+  import { MoreHorizontal, ArrowDownToLine } from '$lib/icons';
+
   let { path, onmoved, onremoved } = $props();
+  let label = $state('markdown');
 
   let project = $state(null);
   let info = $state(null);
@@ -256,8 +260,24 @@
 
   <div class="e-project__title-action">
     <div>
+      <ButtonGroup.Root>
+        <Button><span class="sr-only">Download</span><ArrowDownToLine color="#fff" /></Button>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <Button {...props} size="icon" aria-label="More Options"><MoreHorizontal /></Button>
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end" class="w-1/4 min-w-32">
+            <DropdownMenu.RadioGroup bind:value={label}>
+              <DropdownMenu.RadioItem value="markdown">Markdown</DropdownMenu.RadioItem>
+              <DropdownMenu.RadioItem value="pdf">PDF</DropdownMenu.RadioItem>
+            </DropdownMenu.RadioGroup>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+      </ButtonGroup.Root>
       <h1>{name}</h1>
-      <p class="path muted">{path}</p>
+      <p class="path text-muted">{path}</p>
     </div>
     {#if unsaved}<span class="tag">Unsaved changes</span>{/if}
     <span class="split">

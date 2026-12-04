@@ -39,17 +39,17 @@ const PIN_COLOR = '#2EA5F7';
 const PIN_FONT = 'Helvetica, Arial, sans-serif';
 
 /**
- * Wraps each frame's image paragraph and the comment list that follows it in `div.frame`, so the
+ * Wraps each screen's image paragraph and the comment list that follows it in `div.screen`, so the
  * pair can be laid out (and its comments made sticky) as one unit.
  */
 function groupFrames(fragment) {
   for (const image of [...fragment.children]) {
     const comments = image.nextElementSibling;
     if (image.tagName !== 'P' || !image.querySelector('img') || comments?.tagName !== 'UL') continue;
-    const frame = fragment.ownerDocument.createElement('div');
-    frame.className = 'frame';
-    image.before(frame);
-    frame.append(image, comments);
+    const screenBlock = fragment.ownerDocument.createElement('div');
+    screenBlock.className = 'screen';
+    image.before(screenBlock);
+    screenBlock.append(image, comments);
   }
 }
 
@@ -142,7 +142,7 @@ function pinOverlay(doc, entry) {
 export const MIN_PIN_PX = 32;
 
 /**
- * Enlarges the pins of one `span.frame-image` so none is drawn smaller than MIN_PIN_PX at its
+ * Enlarges the pins of one `span.screen-image` so none is drawn smaller than MIN_PIN_PX at its
  * current display width, keeping each centre and pulling enlarged pins back inside the image.
  */
 export function fitPins(wrapper) {
@@ -173,7 +173,7 @@ export function fitPins(wrapper) {
 export function watchPins(root) {
   if (typeof ResizeObserver === 'undefined') return () => {};
   const resize = new ResizeObserver((entries) => entries.forEach((entry) => fitPins(entry.target)));
-  const observeAll = () => root.querySelectorAll('.frame-image').forEach((wrapper) => resize.observe(wrapper));
+  const observeAll = () => root.querySelectorAll('.screen-image').forEach((wrapper) => resize.observe(wrapper));
   const mutations = new MutationObserver(observeAll);
   mutations.observe(root, { childList: true, subtree: true });
   observeAll();
@@ -184,14 +184,14 @@ export function watchPins(root) {
 }
 
 /**
- * Wraps each frame image in `span.frame-image` with its pin overlay, and makes it a button that
+ * Wraps each frame image in `span.screen-image` with its pin overlay, and makes it a button that
  * opens the full-size viewer; linked images stay links.
  */
 function frameImages(fragment, pins, files) {
   const doc = fragment.ownerDocument;
   for (const image of fragment.querySelectorAll('img')) {
     const wrapper = doc.createElement('span');
-    wrapper.className = 'frame-image';
+    wrapper.className = 'screen-image';
     image.replaceWith(wrapper);
     wrapper.append(image);
     const overlay = pinOverlay(doc, pins?.images?.[files.get(image)]);
@@ -215,7 +215,7 @@ function fragmentHtml(fragment) {
 
 /**
  * Renders the critique, wrapping frame images with their pin overlay and grouping each image
- * paragraph and its comment list in `div.frame`.
+ * paragraph and its comment list in `div.screen`.
  */
 function critiqueFragment(markdown, { pins, onFrame, ...options }) {
   const files = new WeakMap();
@@ -380,9 +380,9 @@ export function prepareThreadCritique(markdown, options, threads) {
     if (!thread) continue;
     const list = item.parentElement;
     const parent = list?.parentNode;
-    const inFrame = parent?.className === 'frame' && parent.parentNode === fragment;
+    const inFrame = parent?.className === 'screen' && parent.parentNode === fragment;
     const topLevel = parent === fragment || inFrame;
-    const frameNumber = /^(\d+)\./.exec(thread.frame)?.[1];
+    const frameNumber = /^(\d+)\./.exec(thread.screen)?.[1];
     const imageName = inFrame ? frameFiles.get(parent.querySelector('img')) : null;
     const imageNumber = /^(\d+)-.+\.png$/i.exec(imageName ?? '')?.[1];
     const sameFrame =
@@ -406,10 +406,10 @@ export function prepareThreadCritique(markdown, options, threads) {
   }
 
   const blocks = [...fragment.childNodes].map((node) => {
-    if (node.nodeType === 1 && node.className === 'frame') {
+    if (node.nodeType === 1 && node.className === 'screen') {
       const [image, list] = node.children;
       if ([...list.childNodes].some((item) => slots.has(item))) {
-        return { kind: 'frame', image: nodeHtml(image), list: listBlock(list, slots) };
+        return { kind: 'screen', image: nodeHtml(image), list: listBlock(list, slots) };
       }
     }
     if (node.nodeType === 1 && node.tagName === 'UL' && [...node.childNodes].some((item) => slots.has(item))) {
@@ -434,7 +434,7 @@ export function handleCritiqueClick(event, openExternal, openImage) {
   const image = opener?.querySelector('img');
   if (image) {
     // The wrapper was built by frameImages from sanitized markup, so the viewer can reuse it as is.
-    const html = (image.closest('.frame-image') ?? image).outerHTML;
+    const html = (image.closest('.screen-image') ?? image).outerHTML;
     openImage?.({ html, alt: image.getAttribute('alt') ?? '', opener });
     return;
   }

@@ -60,7 +60,7 @@ pub fn with_lock<T>(app_data: &Path, job: impl FnOnce() -> Result<T, String>) ->
 #[serde(rename_all = "camelCase")]
 pub struct Thread {
     pub root_id: String,
-    pub frame: String,
+    pub screen: String,
     pub pin: String,
     pub message: String,
     pub user: String,
@@ -93,7 +93,7 @@ struct SnapshotComment {
     id: String,
     parent_id: serde_json::Value,
     has_done_reaction: bool,
-    frame: String,
+    screen: String,
     comment_thread: String,
     message: String,
     user: String,
@@ -203,7 +203,7 @@ pub fn read_thread_info(runs_dir: &Path, id: &str) -> Result<ThreadInfo, String>
         if comment.file_key != file_key
             || comment.id.trim().is_empty()
             || matches!(comment.id.as_str(), "." | "..")
-            || comment.frame.trim().is_empty()
+            || comment.screen.trim().is_empty()
             || comment.comment_thread.trim().is_empty()
             || !ids.insert(comment.id.as_str())
         {
@@ -214,7 +214,7 @@ pub fn read_thread_info(runs_dir: &Path, id: &str) -> Result<ThreadInfo, String>
             root_indices.insert(comment.id.as_str(), threads.len());
             threads.push(Thread {
                 root_id: comment.id.clone(),
-                frame: comment.frame.clone(),
+                screen: comment.screen.clone(),
                 pin: comment.comment_thread.clone(),
                 message: comment.message.clone(),
                 user: comment.user.clone(),
@@ -235,7 +235,7 @@ pub fn read_thread_info(runs_dir: &Path, id: &str) -> Result<ThreadInfo, String>
         if !comment.parent_id.is_null() {
             let parent = comment.parent_id.as_str().ok_or_else(invalid)?;
             let root = roots.get(parent).ok_or_else(invalid)?;
-            if comment.frame != root.frame || comment.comment_thread != root.comment_thread {
+            if comment.screen != root.screen || comment.comment_thread != root.comment_thread {
                 return Err(invalid());
             }
             let index = root_indices[parent];
@@ -591,14 +591,14 @@ mod tests {
             dir.join("checkout-figma-comments-1.json"),
             serde_json::to_string(&json!([
                 {"file_key":"BRANCH", "id":"root", "parent_id":null,
-                 "has_done_reaction":true, "frame":"1. Home", "comment_thread":"2",
+                 "has_done_reaction":true, "screen":"1. Home", "comment_thread":"2",
                  "message":"Make this bigger", "user":"ada", "resolved_at":"2026-01-01",
                  "link":"https://www.figma.com/file/BRANCH?node-id=1-1#root"},
                 {"file_key":"BRANCH", "id":"reply", "parent_id":"root",
-                 "has_done_reaction":false, "frame":"1. Home", "comment_thread":"2",
+                 "has_done_reaction":false, "screen":"1. Home", "comment_thread":"2",
                  "message":"Agreed", "user":"grace"},
                 {"file_key":"BRANCH", "id":"other-root", "parent_id":null,
-                 "has_done_reaction":false, "frame":"1. Home", "comment_thread":"2",
+                 "has_done_reaction":false, "screen":"1. Home", "comment_thread":"2",
                  "message":"Another thread with the same pin", "user":"lee"}
             ]))
             .unwrap(),

@@ -7,7 +7,7 @@ Defines the Comments, History and download behavior of the app: starting a run, 
 ## Requirements
 
 ### Requirement: Navigation
-The app SHALL have a sidebar with Comments, History and Settings, SHALL show the Comments screen on launch, and SHALL mark the current screen as active.
+The app SHALL have a sidebar with Comments, Projects, History and Settings, SHALL show the Comments screen on launch, and SHALL mark the current screen as active.
 
 #### Scenario: Launch
 - **WHEN** the app starts
@@ -16,6 +16,10 @@ The app SHALL have a sidebar with Comments, History and Settings, SHALL show the
 #### Scenario: Switch screens
 - **WHEN** the user selects History in the sidebar
 - **THEN** the History screen is shown and its sidebar item is marked active
+
+#### Scenario: Open Projects
+- **WHEN** the user selects Projects in the sidebar
+- **THEN** the Projects screen is shown and its sidebar item is marked active
 
 ### Requirement: Comments empty state
 With no critique loaded, the Comments screen SHALL show the page input form instead of a bare action: a Figma page URL input, an optional run name input, and a "Get comments" action that starts a run. The URL input SHALL be pre-filled with the last page URL used for a run started from the form, and the run name input SHALL start empty.

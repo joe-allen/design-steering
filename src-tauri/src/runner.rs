@@ -1441,10 +1441,10 @@ console.log('Wrote it');
             run_dir.join("checkout-figma-comments.json"),
             serde_json::to_vec(&json!([
                 {"file_key":"BRANCH", "id":"root-1", "parent_id":null,
-                 "has_done_reaction":false, "frame":"Home", "comment_thread":"1",
+                 "has_done_reaction":false, "screen":"Home", "comment_thread":"1",
                  "message":"Feedback", "user":"ada"},
                 {"file_key":"BRANCH", "id":"root-2", "parent_id":null,
-                 "has_done_reaction":false, "frame":"Home", "comment_thread":"2",
+                 "has_done_reaction":false, "screen":"Home", "comment_thread":"2",
                  "message":"More feedback", "user":"ada"}
             ]))
             .unwrap(),

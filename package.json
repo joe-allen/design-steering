@@ -21,6 +21,7 @@
     "test:all": "npm run format:check && npm run lint && npm run check && npm run check:config && npm run check:version && npm test && npm run lint:rust",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
     "stage": "node scripts/stage-scripts.mjs",
+    "starters:update": "node scripts/update-starters.mjs",
     "format": "prettier --write . && cargo fmt --manifest-path src-tauri/Cargo.toml",
     "format:check": "prettier --check . && cargo fmt --manifest-path src-tauri/Cargo.toml --check",
     "lint": "eslint .",
@@ -40,6 +41,7 @@
     "*.rs": "rustfmt --edition 2021"
   },
   "dependencies": {
+    "@google/design.md": "0.4.0",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "@tauri-apps/plugin-opener": "^2.7.3",

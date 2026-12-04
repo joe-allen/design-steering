@@ -1,7 +1,10 @@
+mod lint;
 mod node;
 mod outbox;
+mod projects;
 mod runner;
 mod runs;
+mod starters;
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -272,6 +275,150 @@ fn delete_all_runs(app: AppHandle) -> Result<(), String> {
     })
 }
 
+#[tauri::command]
+fn list_pages(app: AppHandle) -> Result<Vec<projects::PageSummary>, String> {
+    Ok(projects::list_pages(&runs_dir(&app)?))
+}
+
+#[tauri::command]
+async fn read_project(app: AppHandle, path: String) -> Result<projects::ProjectState, String> {
+    let runs_dir = runs_dir(&app)?;
+    blocking(move || {
+        Ok(projects::read_project(
+            &runs_dir,
+            std::path::Path::new(&path),
+        ))
+    })
+    .await
+}
+
+#[tauri::command]
+async fn save_project(
+    app: AppHandle,
+    path: String,
+    links: Vec<projects::Link>,
+) -> Result<projects::SaveResult, String> {
+    let runs_dir = runs_dir(&app)?;
+    blocking(move || projects::save_project(&runs_dir, std::path::Path::new(&path), &links)).await
+}
+
+#[tauri::command]
+async fn replace_copy(
+    app: AppHandle,
+    path: String,
+    link: projects::Link,
+) -> Result<projects::LinkOutcome, String> {
+    let runs_dir = runs_dir(&app)?;
+    blocking(move || projects::replace_copy(&runs_dir, std::path::Path::new(&path), &link)).await
+}
+
+#[tauri::command]
+async fn save_project_as(
+    app: AppHandle,
+    from: String,
+    to: String,
+    links: Vec<projects::Link>,
+    mode: projects::SaveAsMode,
+) -> Result<projects::SaveAsResult, String> {
+    let runs_dir = runs_dir(&app)?;
+    blocking(move || {
+        projects::save_project_as(
+            &runs_dir,
+            std::path::Path::new(&from),
+            std::path::Path::new(&to),
+            &links,
+            mode,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+async fn update_linked_projects(
+    app: AppHandle,
+    run_id: String,
+    paths: Vec<String>,
+) -> Result<Vec<projects::ProjectUpdate>, String> {
+    let runs_dir = runs_dir(&app)?;
+    blocking(move || projects::update_linked_projects(&runs_dir, &run_id, &paths)).await
+}
+
+#[tauri::command]
+async fn lint_design(
+    app: AppHandle,
+    path: String,
+    node_path: Option<String>,
+) -> Result<lint::LintResult, String> {
+    let bundled = app
+        .path()
+        .resource_dir()
+        .map(|dir| dir.join("scripts"))
+        .map_err(|error| error.to_string())?;
+    // Reads only; never takes RUNNING, so it works during a run.
+    blocking(move || {
+        let scripts = runner::scripts_dir(&bundled)?;
+        Ok(lint::lint_design(
+            std::path::Path::new(&path),
+            node_path.as_deref(),
+            &scripts,
+        ))
+    })
+    .await
+}
+
+#[tauri::command]
+fn create_design_md(path: String, content: String) -> Result<(), String> {
+    projects::create_design_md(std::path::Path::new(&path), content.as_bytes())
+}
+
+#[tauri::command]
+async fn list_starters(
+    app: AppHandle,
+    node_path: Option<String>,
+) -> Result<Vec<starters::Starter>, String> {
+    let bundled = app
+        .path()
+        .resource_dir()
+        .map(|dir| dir.join("scripts"))
+        .map_err(|error| error.to_string())?;
+    // The helper only reads the network; it never takes RUNNING.
+    blocking(move || {
+        let scripts = runner::scripts_dir(&bundled)?;
+        starters::list_starters(node_path.as_deref(), &scripts)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn use_starter(
+    app: AppHandle,
+    path: String,
+    id: String,
+    node_path: Option<String>,
+) -> Result<(), String> {
+    let bundled = app
+        .path()
+        .resource_dir()
+        .map(|dir| dir.join("scripts"))
+        .map_err(|error| error.to_string())?;
+    blocking(move || {
+        let scripts = runner::scripts_dir(&bundled)?;
+        starters::use_starter(
+            std::path::Path::new(&path),
+            &id,
+            node_path.as_deref(),
+            &scripts,
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+fn open_project_item(path: String, name: String) -> Result<(), String> {
+    let target = projects::resolve_project_item(std::path::Path::new(&path), &name)?;
+    tauri_plugin_opener::open_path(target, None::<&str>).map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let args: Vec<_> = std::env::args_os().collect();
@@ -308,7 +455,18 @@ pub fn run() {
             retry_uncertain,
             copy_run,
             delete_run,
-            delete_all_runs
+            delete_all_runs,
+            list_pages,
+            read_project,
+            save_project,
+            replace_copy,
+            save_project_as,
+            update_linked_projects,
+            lint_design,
+            create_design_md,
+            list_starters,
+            use_starter,
+            open_project_item
         ])
         .run(tauri::generate_context!())
         .expect("error while running Design Steering");

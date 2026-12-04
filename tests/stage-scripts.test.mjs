@@ -11,7 +11,12 @@ const temps = [];
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
 after(() => temps.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
-const scripts = ['_1-fetch-figma-comments.mjs', '_2-generate-design-critique.mjs', '_3-push-figma-comments.mjs'];
+const scripts = [
+  '_1-fetch-figma-comments.mjs',
+  '_2-generate-design-critique.mjs',
+  '_3-push-figma-comments.mjs',
+  'design-md-starters.mjs',
+];
 
 for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64']) {
   test(`staging ${target} requires all scripts and only its production runtime`, () => {
@@ -21,7 +26,14 @@ for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64']) {
     mkdirSync(join(dir, 'node_modules', '@img', `sharp-${target}`), { recursive: true });
     mkdirSync(join(dir, 'node_modules', '@img', 'sharp-wasm32'), { recursive: true });
     for (const script of scripts) writeFileSync(join(dir, script), '');
+    const linterDir = join(dir, 'node_modules', '@google', 'design.md', 'dist');
+    mkdirSync(linterDir, { recursive: true });
+    writeFileSync(join(linterDir, 'index.js'), '');
     assert.deepEqual(verifyStage(dir, target).problems, []);
+
+    unlinkSync(join(linterDir, 'index.js'));
+    assert.ok(verifyStage(dir, target).problems.includes('@google/design.md is missing'));
+    writeFileSync(join(linterDir, 'index.js'), '');
 
     for (const script of scripts) {
       unlinkSync(join(dir, script));
@@ -38,13 +50,16 @@ for (const target of ['darwin-arm64', 'darwin-x64', 'win32-x64']) {
     mkdirSync(scriptDir, { recursive: true });
     copyFileSync(join(repo, 'scripts', 'stage-scripts.mjs'), join(scriptDir, 'stage-scripts.mjs'));
     for (const script of scripts) copyFileSync(join(repo, script), join(isolated, script));
-    writeFileSync(join(isolated, 'package.json'), JSON.stringify({ dependencies: { sharp: '^0.35.5' } }));
+    writeFileSync(
+      join(isolated, 'package.json'),
+      JSON.stringify({ dependencies: { sharp: '^0.35.5', '@google/design.md': '0.4.0' } }),
+    );
     const fakeNpm = join(dir, 'fake-npm.mjs');
     writeFileSync(
       fakeNpm,
       `
 import child from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 child.execFileSync = (_command, args, { cwd }) => {
@@ -54,6 +69,8 @@ child.execFileSync = (_command, args, { cwd }) => {
   mkdirSync(join(cwd, 'node_modules', 'sharp'), { recursive: true });
   mkdirSync(join(cwd, 'node_modules', '@img', 'sharp-' + os + '-' + cpu), { recursive: true });
   mkdirSync(join(cwd, 'node_modules', '@img', 'sharp-wasm32'), { recursive: true });
+  mkdirSync(join(cwd, 'node_modules', '@google', 'design.md', 'dist'), { recursive: true });
+  writeFileSync(join(cwd, 'node_modules', '@google', 'design.md', 'dist', 'index.js'), '');
 };
 syncBuiltinESMExports();
 `,
@@ -67,7 +84,7 @@ syncBuiltinESMExports();
       assert.equal(readFileSync(join(staged, script), 'utf8'), readFileSync(join(repo, script), 'utf8'));
     }
     const manifest = JSON.parse(readFileSync(join(staged, 'package.json'), 'utf8'));
-    assert.deepEqual(manifest.dependencies, { sharp: '^0.35.5' });
+    assert.deepEqual(manifest.dependencies, { sharp: '^0.35.5', '@google/design.md': '0.4.0' });
     assert.equal(manifest.devDependencies, undefined);
     assert.deepEqual(verifyStage(staged, target).problems, []);
   });

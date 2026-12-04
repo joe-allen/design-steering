@@ -20,7 +20,7 @@ const root = (id, pin) => ({
   id,
   parent_id: null,
   has_done_reaction: false,
-  frame: '1. Home',
+  screen: '1. Home',
   comment_thread: pin,
   user: 'ada',
   message: `Comment ${pin}`,

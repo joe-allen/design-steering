@@ -1,5 +1,6 @@
 <script>
   import Comments from './screens/Comments.svelte';
+  import Projects from './screens/Projects.svelte';
   import History from './screens/History.svelte';
   import Settings from './screens/Settings.svelte';
   import { initSession, navigateTo, session } from './lib/session.svelte.js';
@@ -10,6 +11,11 @@
       id: 'comments',
       label: 'Comments',
       icon: 'M4 5h16v10H9l-5 4zM8 9h8M8 12h5',
+    },
+    {
+      id: 'projects',
+      label: 'Projects',
+      icon: 'M3 7h7l2 2h9v10H3z',
     },
     {
       id: 'history',
@@ -51,6 +57,8 @@
   <main class="panel">
     {#if session.screen === 'comments'}
       <Comments />
+    {:else if session.screen === 'projects'}
+      <Projects />
     {:else if session.screen === 'history'}
       <History />
     {:else}

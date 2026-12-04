@@ -23,6 +23,7 @@ vi.mock('./api.js', () => ({
   copyRun: vi.fn(),
   deleteRun: vi.fn(),
   deleteAllRuns: vi.fn(),
+  updateLinkedProjects: vi.fn(),
 }));
 
 const api = await import('./api.js');
@@ -46,6 +47,7 @@ const {
   updateDraft,
   reviewPush,
   confirmPush,
+  pullLinkedPage,
 } = await import('./session.svelte.js');
 
 const PAGE_A = 'https://www.figma.com/design/A/file?node-id=1-1';
@@ -87,6 +89,7 @@ beforeEach(() => {
     errorNeedsSettings: false,
     urlError: null,
     notice: null,
+    projectUpdates: null,
     critiqueLayout: 'single',
     critiqueLayoutReady: false,
     critiqueLayoutSaving: false,
@@ -405,7 +408,7 @@ describe('removing runs', () => {
     const info = {
       destination: PAGE_A,
       fileKey: 'A',
-      threads: [{ rootId: 'root', frame: 'Home', pin: '1', message: 'Feedback', user: 'ada', done: false }],
+      threads: [{ rootId: 'root', screen: 'Home', pin: '1', message: 'Feedback', user: 'ada', done: false }],
     };
     const pending = {
       version: 1,
@@ -578,5 +581,70 @@ describe('removing runs', () => {
     expect(await removeAllRuns()).toMatch(/in progress/);
     expect(api.deleteRun).not.toHaveBeenCalled();
     expect(api.deleteAllRuns).not.toHaveBeenCalled();
+  });
+});
+
+describe('linked projects', () => {
+  const projectsOnDisk = () =>
+    disk.set('projects', { version: 1, projects: [{ path: '/code/a' }, { path: '/code/b' }] });
+
+  test('a completed run updates every known project and keeps the result for the notice', async () => {
+    projectsOnDisk();
+    session.draft = { pageUrl: PAGE_A, runName: 'home' };
+    api.startRun.mockResolvedValue(completed('home-design-critique'));
+    api.readRun.mockResolvedValue(runFor('home-design-critique', { pageUrl: PAGE_A, runName: 'home' }));
+    api.updateLinkedProjects.mockResolvedValue([{ path: '/code/a', status: 'updated' }]);
+
+    await getComments();
+
+    expect(api.updateLinkedProjects).toHaveBeenCalledWith('home-design-critique', ['/code/a', '/code/b']);
+    expect(session.projectUpdates).toEqual([{ path: '/code/a', status: 'updated' }]);
+  });
+
+  test('an accepted partial export updates projects, a discard does not', async () => {
+    projectsOnDisk();
+    session.pendingCandidate = { candidateId: 'candidate-1', summary: partial.summary };
+    api.savePartialExport.mockResolvedValue('home-design-critique');
+    api.readRun.mockResolvedValue(runFor('home-design-critique', { pageUrl: PAGE_A, runName: 'home' }));
+    api.updateLinkedProjects.mockResolvedValue([{ path: '/code/b', status: 'changed' }]);
+    await savePartialExport();
+    expect(api.updateLinkedProjects).toHaveBeenCalledWith('home-design-critique', ['/code/a', '/code/b']);
+
+    api.updateLinkedProjects.mockClear();
+    session.pendingCandidate = { candidateId: 'candidate-2', summary: partial.summary };
+    api.discardPartialExport.mockResolvedValue();
+    await discardPartialExport();
+    expect(api.updateLinkedProjects).not.toHaveBeenCalled();
+  });
+
+  test('a failed run updates nothing', async () => {
+    projectsOnDisk();
+    session.draft = { pageUrl: PAGE_A, runName: '' };
+    api.startRun.mockRejectedValue('Figma said no.');
+    await getComments();
+    expect(api.updateLinkedProjects).not.toHaveBeenCalled();
+    expect(session.projectUpdates).toBeNull();
+  });
+
+  test('no notice when no project links the page', async () => {
+    projectsOnDisk();
+    session.draft = { pageUrl: PAGE_A, runName: '' };
+    api.startRun.mockResolvedValue(completed('home-design-critique'));
+    api.readRun.mockResolvedValue(runFor('home-design-critique', { pageUrl: PAGE_A, runName: '' }));
+    api.updateLinkedProjects.mockResolvedValue([]);
+    await getComments();
+    expect(session.projectUpdates).toBeNull();
+  });
+
+  test('pulling a linked page uses the recorded URL and run name without remembering it', async () => {
+    session.screen = 'projects';
+    api.startRun.mockResolvedValue(completed('home-design-critique'));
+    api.readRun.mockResolvedValue(runFor('home-design-critique', { pageUrl: PAGE_B, runName: 'home' }));
+
+    await pullLinkedPage({ pageUrl: PAGE_B, runName: 'home' });
+
+    expect(session.screen).toBe('comments');
+    expect(api.startRun.mock.calls[0][0]).toMatchObject({ pageUrl: PAGE_B, runName: 'home' });
+    expect(disk.has('pageUrl')).toBe(false);
   });
 });

@@ -172,8 +172,9 @@ The fetch script SHALL write `source.json` in each run folder when the fetch suc
 #### Scenario: Source and snapshot do not agree
 - **WHEN** a batch is requested for a run with a missing, invalid, or inconsistent source record
 - **THEN** no write is made, the queue is preserved, and the app explains that a fresh run is needed
+
 ### Requirement: Run deletion removes everything
-Deleting a run SHALL remove its whole folder from the app's data folder, including the markdown, the comments JSON, the frame images and the source record, and SHALL leave no index, cache, trash copy or other trace of that run in the app's data. Deleting all runs SHALL also forget the remembered page URL. Deleting SHALL only ever affect run folders in the app's runs folder (and, for delete all, the remembered page URL), and SHALL NOT touch copies the user downloaded elsewhere.
+Deleting a run SHALL remove its whole folder from the app's data folder, including the markdown, the comments JSON, the frame images and the source record, and SHALL leave no index, cache, trash copy or other trace of that run in the app's data. Deleting all runs SHALL also forget the remembered page URL. Deleting SHALL only ever affect run folders in the app's runs folder (and, for delete all, the remembered page URL), and SHALL NOT touch copies the user downloaded elsewhere. Deleting SHALL NOT change any project, its links, or the critique copies in its folder.
 
 #### Scenario: Run deleted completely
 - **GIVEN** a completed run with images and a source record
@@ -192,6 +193,11 @@ Deleting a run SHALL remove its whole folder from the app's data folder, includi
 #### Scenario: Delete all leaves other settings
 - **WHEN** all runs are deleted
 - **THEN** the token, toggles and Node path in the settings file are unchanged, and downloaded copies are untouched
+
+#### Scenario: Linked projects unchanged
+- **GIVEN** the page "home" is linked to a saved project and its copy is in the project's `critiques/home/`
+- **WHEN** one run of "home", or all runs, are deleted
+- **THEN** the project is still listed, still links "home", and `critiques/home/` and `design-steering.json` in its folder are unchanged
 
 #### Scenario: Only run folders can be deleted
 - **WHEN** a deletion is requested for a name that is not a run folder in the runs folder (for example a path with `..`, an absolute path, or a link pointing outside)

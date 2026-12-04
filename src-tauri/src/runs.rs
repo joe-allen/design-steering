@@ -97,7 +97,7 @@ pub fn write_source(run_dir: &Path, source: &RunSource) -> Result<(), String> {
 }
 
 /// A missing or malformed record is not an error; the run just cannot be synced.
-fn read_source(run_dir: &Path) -> Option<RunSource> {
+pub fn read_source(run_dir: &Path) -> Option<RunSource> {
     serde_json::from_str(&fs::read_to_string(run_dir.join(SOURCE_FILE)).ok()?).ok()
 }
 
@@ -370,7 +370,18 @@ fn is_comments_snapshot(name: &str) -> bool {
             }))
 }
 
-fn copy_snapshot(from: &Path, to: &Path, id: &str) -> io::Result<()> {
+/// The files a run shares when exported or copied into a project.
+pub struct Snapshot {
+    pub has_screens: bool,
+    /// Paths relative to the run folder.
+    pub files: Vec<PathBuf>,
+}
+
+pub fn snapshot_files(from: &Path, id: &str) -> io::Result<Snapshot> {
+    let mut snapshot = Snapshot {
+        has_screens: false,
+        files: Vec::new(),
+    };
     for entry in fs::read_dir(from)? {
         let entry = entry?;
         let kind = entry.file_type()?;
@@ -379,8 +390,7 @@ fn copy_snapshot(from: &Path, to: &Path, id: &str) -> io::Result<()> {
             continue;
         };
         if kind.is_dir() && name == "screens" {
-            let target = to.join(name);
-            fs::create_dir(&target)?;
+            snapshot.has_screens = true;
             for frame in fs::read_dir(entry.path())? {
                 let frame = frame?;
                 let is_png = frame
@@ -388,7 +398,7 @@ fn copy_snapshot(from: &Path, to: &Path, id: &str) -> io::Result<()> {
                     .extension()
                     .is_some_and(|ext| ext.eq_ignore_ascii_case("png"));
                 if frame.file_type()?.is_file() && is_png {
-                    fs::copy(frame.path(), target.join(frame.file_name()))?;
+                    snapshot.files.push(Path::new(name).join(frame.file_name()));
                 }
             }
         } else if kind.is_file()
@@ -397,8 +407,19 @@ fn copy_snapshot(from: &Path, to: &Path, id: &str) -> io::Result<()> {
                 || name == "partial-report.json"
                 || is_comments_snapshot(name))
         {
-            fs::copy(entry.path(), to.join(name))?;
+            snapshot.files.push(PathBuf::from(name));
         }
+    }
+    Ok(snapshot)
+}
+
+pub fn copy_snapshot(from: &Path, to: &Path, id: &str) -> io::Result<()> {
+    let snapshot = snapshot_files(from, id)?;
+    if snapshot.has_screens {
+        fs::create_dir(to.join("screens"))?;
+    }
+    for file in snapshot.files {
+        fs::copy(from.join(&file), to.join(&file))?;
     }
     Ok(())
 }

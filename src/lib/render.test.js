@@ -28,7 +28,7 @@ describe('renderCritique', () => {
     expect(image.getAttribute('src')).toBe(toUrl('/data/runs/home-design-critique/screens/clean/1-frame-a.png'));
     expect(image.hasAttribute('style')).toBe(false);
     expect(content.querySelector('a')).toBeNull();
-    expect(image.parentElement.matches('button.image-zoom[type=button] > span.frame-image')).toBe(true);
+    expect(image.parentElement.matches('button.image-zoom[type=button] > span.screen-image')).toBe(true);
     expect(image.closest('button').getAttribute('aria-label')).toBe('View Frame 1 full size');
   });
 
@@ -52,11 +52,11 @@ describe('renderCritique', () => {
       ),
     );
     const layout = [...content.children].map((el) =>
-      el.className === 'frame' ? `frame(${[...el.children].map((child) => child.tagName).join('+')})` : el.tagName,
+      el.className === 'screen' ? `screen(${[...el.children].map((child) => child.tagName).join('+')})` : el.tagName,
     );
-    expect(layout).toEqual(['H1', 'frame(P+UL)', 'P', 'H2', 'UL']);
-    expect(content.querySelector('.frame img').alt).toBe('Frame 1');
-    expect(content.querySelector('.frame li').textContent).toContain('First');
+    expect(layout).toEqual(['H1', 'screen(P+UL)', 'P', 'H2', 'UL']);
+    expect(content.querySelector('.screen img').alt).toBe('Frame 1');
+    expect(content.querySelector('.screen li').textContent).toContain('First');
   });
 
   test('script tags and event handlers are removed', () => {
@@ -125,7 +125,7 @@ describe('pin overlay', () => {
 
   test('draws each pin over the clean image with the geometry from the pin data', () => {
     const content = withPins('![Frame 1](./screens/1-a.png)');
-    const wrapper = content.querySelector('.frame-image');
+    const wrapper = content.querySelector('.screen-image');
     expect(wrapper.querySelector('img').getAttribute('src')).toBe(
       toUrl('/data/runs/home-design-critique/screens/clean/1-a.png'),
     );
@@ -175,7 +175,7 @@ describe('pin overlay', () => {
     const wide = {
       images: { '1-a.png': { width: 2000, height: 1000, pins: [pin('1', 1000, 500), pin('2', 28, 28)] } },
     };
-    const wrapper = withPins('![Frame 1](./screens/1-a.png)', wide).querySelector('.frame-image');
+    const wrapper = withPins('![Frame 1](./screens/1-a.png)', wide).querySelector('.screen-image');
     const shownAt = (px) => {
       Object.defineProperty(wrapper, 'clientWidth', { configurable: true, value: px });
       fitPins(wrapper);
@@ -208,7 +208,7 @@ describe('pin overlay', () => {
       '<svg><circle r="5"/><script>window.__pwned = true</script></svg>\n\n![Frame 1](./screens/1-a.png)',
     );
     expect(content.querySelectorAll('svg')).toHaveLength(1);
-    expect(content.querySelector('svg').closest('.frame-image')).toBeTruthy();
+    expect(content.querySelector('svg').closest('.screen-image')).toBeTruthy();
     expect(content.querySelectorAll('circle')).toHaveLength(2);
     expect(globalThis.__pwned).toBeUndefined();
   });
@@ -254,13 +254,13 @@ describe('handleCritiqueClick', () => {
   test('clicking a zoom button opens that image and does not open a link', () => {
     const host = document.createElement('div');
     host.innerHTML =
-      '<button class="image-zoom"><span class="frame-image"><img src="asset://frame.png" alt="Frame 1"><svg class="pin-overlay"></svg></span></button>';
+      '<button class="image-zoom"><span class="screen-image"><img src="asset://frame.png" alt="Frame 1"><svg class="pin-overlay"></svg></span></button>';
     const openExternal = vi.fn();
     const openImage = vi.fn();
     host.addEventListener('click', (e) => handleCritiqueClick(e, openExternal, openImage));
     host.querySelector('img').click();
     expect(openImage).toHaveBeenCalledWith({
-      html: host.querySelector('.frame-image').outerHTML,
+      html: host.querySelector('.screen-image').outerHTML,
       alt: 'Frame 1',
       opener: host.querySelector('button'),
     });

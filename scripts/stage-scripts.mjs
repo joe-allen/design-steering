@@ -1,4 +1,4 @@
-// Prepares src-tauri/resources/scripts/ for bundling: the three scripts plus a production-only
+// Prepares src-tauri/resources/scripts/ for bundling: the scripts plus a production-only
 // node_modules holding `sharp` built for the target platform.
 //
 //   node scripts/stage-scripts.mjs [<os>-<cpu>]     e.g. darwin-arm64, darwin-x64, win32-x64
@@ -21,7 +21,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const TARGETS = ['darwin-arm64', 'darwin-x64', 'win32-x64'];
-const SCRIPTS = ['_1-fetch-figma-comments.mjs', '_2-generate-design-critique.mjs', '_3-push-figma-comments.mjs'];
+const SCRIPTS = [
+  '_1-fetch-figma-comments.mjs',
+  '_2-generate-design-critique.mjs',
+  '_3-push-figma-comments.mjs',
+  'design-md-starters.mjs',
+];
 
 export function verifyStage(stageDir, target) {
   const modules = join(stageDir, 'node_modules');
@@ -32,6 +37,9 @@ export function verifyStage(stageDir, target) {
   }
   const top = readdirSync(modules).filter((name) => !name.startsWith('.'));
   if (!top.includes('sharp')) problems.push('sharp is missing');
+  if (!existsSync(join(modules, '@google', 'design.md', 'dist', 'index.js'))) {
+    problems.push('@google/design.md is missing');
+  }
   for (const name of top) {
     if (/openspec|fission-ai|tauri|svelte|vite/.test(name)) problems.push(`development package bundled: ${name}`);
   }
@@ -73,7 +81,10 @@ function stage() {
         name: 'design-steering-scripts',
         private: true,
         type: 'module',
-        dependencies: { sharp: rootPackage.dependencies.sharp },
+        dependencies: {
+          sharp: rootPackage.dependencies.sharp,
+          '@google/design.md': rootPackage.dependencies['@google/design.md'],
+        },
       },
       null,
       2,

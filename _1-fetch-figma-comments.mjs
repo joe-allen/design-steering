@@ -324,7 +324,8 @@ ordered.forEach((frame, i) => {
       id: comment.id,
       parent_id: comment.parent_id || null,
       has_done_reaction: (comment.reactions ?? []).some((reaction) => reaction.emoji === ':white_check_mark:'),
-      frame: label,
+      screen: label,
+      screen_image_path: wantImages ? `screens/${slugify(label)}.png` : null,
       comment_thread: String(thread),
       user: comment.user.handle,
       message: comment.message,
@@ -446,6 +447,12 @@ if (wantImages) {
     }
   }
   writeFileSync(join(framesDir, 'pins.json'), `${JSON.stringify(pinData, null, '\t')}\n`);
+  // Rows whose image could not be exported must not point at a missing file.
+  const missing = output.filter((row) => row.screen_image_path && !pinData.images[basename(row.screen_image_path)]);
+  if (missing.length) {
+    for (const row of missing) row.screen_image_path = null;
+    writeFileSync(outPath, `${JSON.stringify(output, null, '\t')}\n`);
+  }
   console.log(`Saved ${saved}/${framesToExport.length} PNGs to ${framesDir}`);
 }
 

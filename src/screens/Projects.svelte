@@ -183,10 +183,6 @@
     cursor: pointer;
   }
 
-  .actions {
-    margin-block-start: 24px;
-  }
-
   .confirm {
     max-inline-size: 560px;
     margin-block-end: 24px;

@@ -126,10 +126,9 @@ describe('projects list', () => {
     expect(screen.getByText('No projects match “/workzzz”.')).toBeTruthy();
   });
 
-  test('says there are no projects and offers New project', async () => {
+  test('says there are no projects', async () => {
     render(Projects);
     expect(await screen.findByText('No projects yet.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'New project' })).toBeTruthy();
   });
 
   test('removing a project forgets it and changes nothing in its folder', async () => {
@@ -147,8 +146,8 @@ describe('projects list', () => {
 
 describe('new project', () => {
   async function startNew() {
+    session.creatingProject = true;
     render(Projects);
-    await userEvent.click(await screen.findByRole('button', { name: 'New project' }));
     await userEvent.click(screen.getByRole('button', { name: 'Choose folder' }));
   }
 

@@ -89,7 +89,10 @@ export async function setLinks(path, links, manifestDigest) {
 export function filterProjects(projects, query) {
   const needle = query.trim().toLowerCase();
   if (!needle) return projects;
-  return projects.filter((project) => projectName(project.path).toLowerCase().includes(needle));
+  return projects.filter(
+    (project) =>
+      projectName(project.path).toLowerCase().includes(needle) || project.path.toLowerCase().includes(needle),
+  );
 }
 
 /** Points a project at another folder after Save As, dropping any entry already listed for it. */

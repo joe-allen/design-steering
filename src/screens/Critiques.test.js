@@ -115,7 +115,7 @@ describe('Critiques screen', () => {
     await userEvent.clear(search);
     await userEvent.type(search, 'zzz');
     expect(screen.queryByRole('list')).toBeNull();
-    expect(screen.getByText(/No runs match/)).toBeTruthy();
+    expect(screen.getByText(/No critiques match/)).toBeTruthy();
   });
 
   test('shows a message when there are no runs yet', async () => {

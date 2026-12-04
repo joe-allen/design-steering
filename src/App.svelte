@@ -1,33 +1,24 @@
 <script>
-  import Comments from './screens/Comments.svelte';
+  import CritiqueScreen from './screens/CritiqueScreen.svelte';
   import Projects from './screens/Projects.svelte';
-  import History from './screens/History.svelte';
+  import Critiques from './screens/Critiques.svelte';
   import Settings from './screens/Settings.svelte';
-  import { initSession, navigateTo, session } from './lib/session.svelte.js';
+  import {
+    goToList,
+    initSession,
+    navigateTo,
+    newCritique,
+    newProject,
+    openProjectFromSidebar,
+    openRunFromSidebar,
+    session,
+  } from './lib/session.svelte.js';
+  import { projectName } from './lib/projects.js';
   import logo from '../ui-design/logo.svg';
 
-  const screens = [
-    {
-      id: 'comments',
-      label: 'Comments',
-      icon: 'M4 5h16v10H9l-5 4zM8 9h8M8 12h5',
-    },
-    {
-      id: 'projects',
-      label: 'Projects',
-      icon: 'M3 7h7l2 2h9v10H3z',
-    },
-    {
-      id: 'history',
-      label: 'History',
-      icon: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4M12 8v4l3 2',
-    },
-    {
-      id: 'settings',
-      label: 'Settings',
-      icon: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
-    },
-  ];
+  const onProjects = $derived(session.screen === 'projects');
+  const projectsHeadingActive = $derived(onProjects && !session.projectPath && !session.creatingProject);
+  const runActive = (run) => session.screen === 'critique' && !session.newPage && session.run?.id === run.id;
 
   initSession();
 </script>
@@ -39,28 +30,100 @@
       <span class="brand-name">Design<br />Steering</span>
     </div>
     <nav>
-      {#each screens as { id, label } (id)}
-        <button
-          type="button"
-          class="nav-item"
-          class:active={session.screen === id}
-          aria-current={session.screen === id ? 'page' : undefined}
-          onclick={() => navigateTo(id)}
-        >
-          <!-- <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg> -->
-          <span>{label}</span>
-        </button>
-      {/each}
+      <section class="group" aria-label="Projects">
+        <div class="group-head">
+          <button
+            type="button"
+            class={['heading', 'e-nav__item--link', { active: projectsHeadingActive }]}
+            aria-current={projectsHeadingActive ? 'page' : undefined}
+            onclick={() => goToList('projects')}
+          >
+            Projects
+          </button>
+          <button type="button" class="add e-nav__item--link" aria-label="New project" onclick={newProject}> + </button>
+        </div>
+        <ul class="e-nav__list">
+          {#each session.recentProjects as project (project.path)}
+            {@const active = onProjects && session.projectPath === project.path}
+            <li>
+              <button
+                type="button"
+                class={['e-nav__item', 'e-nav__item--link', { active }]}
+                aria-current={active ? 'page' : undefined}
+                title={project.path}
+                onclick={() => openProjectFromSidebar(project.path)}
+              >
+                {projectName(project.path)}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </section>
+
+      <section class="group" aria-label="Critiques">
+        <div class="group-head">
+          <button
+            type="button"
+            class={['heading', 'e-nav__item--link', { active: session.screen === 'critiques' }]}
+            aria-current={session.screen === 'critiques' ? 'page' : undefined}
+            onclick={() => navigateTo('critiques')}
+          >
+            Critiques
+          </button>
+          <button type="button" class="add e-nav__item--link" aria-label="New critique" onclick={newCritique}>
+            +
+          </button>
+        </div>
+        <ul class="e-nav__list">
+          {#each session.recentRuns as run (run.id)}
+            <li>
+              <button
+                type="button"
+                class={['e-nav__item', 'e-nav__item--link', { active: runActive(run) }]}
+                aria-current={runActive(run) ? 'page' : undefined}
+                title={run.name}
+                onclick={() => openRunFromSidebar(run.id)}
+              >
+                {run.name}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      </section>
     </nav>
+    <button
+      type="button"
+      class={['gear', { active: session.screen === 'settings' }]}
+      aria-label="Settings"
+      aria-current={session.screen === 'settings' ? 'page' : undefined}
+      onclick={() => navigateTo('settings')}
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="#fff"
+        stroke-width="1"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="lucide lucide-settings preview-icon"
+      >
+        <path
+          d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+        /><circle cx="12" cy="12" r="3" />
+      </svg>
+    </button>
   </aside>
 
   <main class="panel">
-    {#if session.screen === 'comments'}
-      <Comments />
+    {#if session.screen === 'critique'}
+      <CritiqueScreen />
     {:else if session.screen === 'projects'}
       <Projects />
-    {:else if session.screen === 'history'}
-      <History />
+    {:else if session.screen === 'critiques'}
+      <Critiques />
     {:else}
       <Settings />
     {/if}
@@ -70,7 +133,7 @@
 <style>
   .layout {
     display: grid;
-    grid-template-columns: 168px 1fr;
+    grid-template-columns: 224px 1fr;
     gap: 24px;
     block-size: 100vh;
     padding: 24px;
@@ -97,35 +160,92 @@
   nav {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
+    gap: 0.2rem;
+    min-block-size: 0;
+    overflow-y: auto;
+    margin-block-start: auto;
   }
 
-  .nav-item {
+  .group-head {
     display: flex;
     align-items: center;
-    gap: 16px;
-    padding-block: 0;
-    padding-inline: 24px;
-    border: 0;
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-size: 14px;
-    block-size: 48px;
-    min-inline-size: 90%;
-    font-weight: 600;
-    cursor: pointer;
-    background: var(--nav-item);
+    justify-content: space-between;
+    gap: 8px;
   }
 
-  .nav-item.active {
-    background: var(--surface-active);
+  ul.e-nav__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    margin-block: 0.2rem;
+  }
+
+  .heading,
+  .e-nav__item,
+  .add {
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .heading {
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 700;
+    /* letter-spacing: 0.08em; */
+    text-transform: uppercase;
+  }
+
+  .e-nav__item {
+    display: block;
+    inline-size: 100%;
+    padding: 8px 12px;
+    font-size: 14px;
+    text-align: start;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--muted);
+  }
+
+  .add {
+    padding: 4px 10px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .gear {
+    margin-block-start: 1rem;
+    align-self: flex-start;
+    padding: 8px;
+    aspect-ratio: 1 / 1;
+    line-height: 0;
+    background: none !important;
+    border: none !important;
+    border-radius: 8px;
 
     &::after {
-      opacity: 0;
+      box-shadow: none;
     }
+
+    & path,
+    & circle {
+      fill: none;
+      stroke: var(--ink);
+      stroke-width: 1.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+  }
+
+  .active {
+    background: var(--surface-active) !important;
   }
 
   .panel {

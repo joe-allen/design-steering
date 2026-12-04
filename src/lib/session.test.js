@@ -31,12 +31,13 @@ const { load: loadStore } = await import('@tauri-apps/plugin-store');
 const {
   session,
   initSession,
-  getComments,
+  refreshNavigation,
+  getCritique,
   syncRun,
   savePartialExport,
   discardPartialExport,
   startNewPage,
-  backToComments,
+  backToCritique,
   openRun,
   removeRun,
   removeAllRuns,
@@ -77,7 +78,7 @@ beforeEach(() => {
   vi.mocked(loadStore).mockReset().mockImplementation(fakeLoad);
   for (const fn of Object.values(api)) fn.mockReset();
   Object.assign(session, {
-    screen: 'comments',
+    screen: 'critique',
     run: null,
     pendingCandidate: null,
     newPage: false,
@@ -121,7 +122,7 @@ describe('starting a run from the form', () => {
     api.startRun.mockResolvedValue(completed('checkout-design-critique'));
     api.readRun.mockResolvedValue(runFor('checkout-design-critique', { pageUrl: PAGE_A, runName: 'checkout' }));
 
-    await getComments();
+    await getCritique();
 
     expect(api.startRun.mock.calls[0][0]).toMatchObject({
       token: 'figd_secret',
@@ -134,7 +135,7 @@ describe('starting a run from the form', () => {
     expect(session.running).toBe(false);
   });
 
-  test('Get comments can save a staged candidate and open its generated run', async () => {
+  test('Get critique can save a staged candidate and open its generated run', async () => {
     session.draft = { pageUrl: PAGE_A, runName: 'home' };
     api.startRun.mockResolvedValue(partial);
     api.savePartialExport.mockResolvedValue('home-design-critique');
@@ -142,7 +143,7 @@ describe('starting a run from the form', () => {
     api.readThreads.mockResolvedValue({ threads: [] });
     api.readOutbox.mockResolvedValue({ actions: [] });
 
-    await getComments();
+    await getCritique();
 
     expect(session.run).toBeNull();
     expect(session.pendingCandidate).toEqual({ candidateId: 'candidate-1', summary: partial.summary });
@@ -154,12 +155,12 @@ describe('starting a run from the form', () => {
     expect(session.run.id).toBe('home-design-critique');
   });
 
-  test('Discard after Get comments restores the form and keeps its input', async () => {
+  test('Discard after Get critique restores the form and keeps its input', async () => {
     session.draft = { pageUrl: PAGE_A, runName: 'home' };
     api.startRun.mockResolvedValue(partial);
     api.discardPartialExport.mockResolvedValue(undefined);
 
-    await getComments();
+    await getCritique();
     await discardPartialExport();
 
     expect(api.discardPartialExport).toHaveBeenCalledWith('candidate-1');
@@ -169,7 +170,7 @@ describe('starting a run from the form', () => {
   });
 
   test('a missing URL is a field error and starts nothing', async () => {
-    await getComments();
+    await getCritique();
     expect(session.urlError).toMatch(/page URL is missing/);
     expect(session.error).toBeNull();
     expect(api.startRun).not.toHaveBeenCalled();
@@ -178,7 +179,7 @@ describe('starting a run from the form', () => {
   test('a missing token points to Settings and starts nothing', async () => {
     disk.delete('token');
     session.draft.pageUrl = PAGE_A;
-    await getComments();
+    await getCritique();
     expect(session.error).toMatch(/token is missing/);
     expect(session.errorNeedsSettings).toBe(true);
     expect(session.urlError).toBeNull();
@@ -188,7 +189,7 @@ describe('starting a run from the form', () => {
 
   test('both missing reports both', async () => {
     disk.delete('token');
-    await getComments();
+    await getCritique();
     expect(session.urlError).toBeTruthy();
     expect(session.error).toMatch(/token is missing/);
   });
@@ -199,7 +200,7 @@ describe('starting a run from the form', () => {
     session.draft = { pageUrl: PAGE_A, runName: 'new' };
 
     api.startRun.mockRejectedValueOnce('Figma returned 403');
-    await getComments();
+    await getCritique();
     expect(session.newPage).toBe(true);
     expect(session.draft).toEqual({ pageUrl: PAGE_A, runName: 'new' });
     expect(session.error).toBe('Figma returned 403');
@@ -207,7 +208,7 @@ describe('starting a run from the form', () => {
 
     api.startRun.mockResolvedValueOnce(completed('new-design-critique'));
     api.readRun.mockResolvedValueOnce(runFor('new-design-critique', { pageUrl: PAGE_A, runName: 'new' }));
-    await getComments();
+    await getCritique();
     expect(session.newPage).toBe(false);
     expect(session.run.id).toBe('new-design-critique');
   });
@@ -221,7 +222,7 @@ describe('critique layout preference', () => {
     api.readRun.mockResolvedValueOnce(runFor('home-design-critique', source));
     await openRun('home-design-critique');
     startNewPage();
-    backToComments();
+    backToCritique();
     api.startRun.mockResolvedValue(completed('home-design-critique-1'));
     api.readRun.mockResolvedValueOnce(runFor('home-design-critique-1', source));
 
@@ -311,14 +312,14 @@ describe('critique layout preference', () => {
   });
 });
 
-describe('New page and Back to Comments', () => {
+describe('New page and Back to critique', () => {
   test('New page clears the run name but keeps the URL; Back returns without fetching', () => {
     session.run = runFor('a-design-critique', null);
     session.draft = { pageUrl: PAGE_A, runName: 'typed' };
     startNewPage();
     expect(session.newPage).toBe(true);
     expect(session.draft).toEqual({ pageUrl: PAGE_A, runName: '' });
-    backToComments();
+    backToCritique();
     expect(session.newPage).toBe(false);
     expect(session.run.id).toBe('a-design-critique');
     expect(api.startRun).not.toHaveBeenCalled();
@@ -381,20 +382,58 @@ describe('Sync comments', () => {
   });
 });
 
+describe('sidebar lists', () => {
+  const run = (id, modifiedMs) => ({ id, name: id, modifiedMs });
+
+  beforeEach(() => Object.assign(session, { recentRuns: [], recentProjects: [] }));
+
+  test('loads the four newest runs and four most recently used projects at launch', async () => {
+    api.listRuns.mockResolvedValue([1, 2, 3, 4, 5, 6].map((n) => run(`r${n}`, n)));
+    disk.set('projects', {
+      version: 1,
+      projects: [1, 2, 3, 4, 5].map((n) => ({ path: `/p/${n}`, draft: [], saved: null, usedMs: n })),
+    });
+    await initSession();
+    await vi.waitFor(() => expect(session.recentRuns.map((r) => r.id)).toEqual(['r6', 'r5', 'r4', 'r3']));
+    expect(session.recentProjects.map((p) => p.path)).toEqual(['/p/5', '/p/4', '/p/3', '/p/2']);
+  });
+
+  test('refreshes after a run completes and after a run is removed', async () => {
+    api.listRuns.mockResolvedValue([run('a', 1)]);
+    api.startRun.mockResolvedValue(completed('a'));
+    api.readRun.mockResolvedValue(runFor('a', null));
+    session.draft = { pageUrl: PAGE_A, runName: '' };
+    await getCritique();
+    await vi.waitFor(() => expect(session.recentRuns.map((r) => r.id)).toEqual(['a']));
+
+    api.listRuns.mockResolvedValue([]);
+    api.deleteRun.mockResolvedValue(undefined);
+    await removeRun('a');
+    await vi.waitFor(() => expect(session.recentRuns).toEqual([]));
+  });
+
+  test('a failed list read keeps the previous runs', async () => {
+    session.recentRuns = [run('keep', 1)];
+    api.listRuns.mockRejectedValue(new Error('disk'));
+    await refreshNavigation();
+    expect(session.recentRuns.map((r) => r.id)).toEqual(['keep']);
+  });
+});
+
 describe('opening a run', () => {
-  test('shows it on Comments and leaves New page mode', async () => {
-    session.screen = 'history';
+  test('shows it on Critique and leaves New page mode', async () => {
+    session.screen = 'critiques';
     session.newPage = true;
     api.readRun.mockResolvedValue(runFor('a-design-critique', null));
     await openRun('a-design-critique');
-    expect(session.screen).toBe('comments');
+    expect(session.screen).toBe('critique');
     expect(session.newPage).toBe(false);
     expect(session.run.id).toBe('a-design-critique');
   });
 });
 
 describe('removing runs', () => {
-  test('removing the displayed run clears it so Comments shows the form; another run leaves it', async () => {
+  test('removing the displayed run clears it so Critique shows the form; another run leaves it', async () => {
     session.run = runFor('a-design-critique', null);
     api.deleteRun.mockResolvedValue(undefined);
     expect(await removeRun('b-design-critique')).toBeNull();
@@ -416,7 +455,7 @@ describe('removing runs', () => {
       actions: [{ id: 'action-1', rootId: 'root', kind: 'reply', status: 'pending', text: 'Keep this draft' }],
     };
 
-    test('sync creates a fresh run without copying actions; reopening History restores the earlier outbox', async () => {
+    test('sync creates a fresh run without copying actions; reopening Critiques restores the earlier outbox', async () => {
       const oldId = 'home-design-critique';
       const newId = 'home-design-critique-1';
       const source = { pageUrl: PAGE_A, runName: 'home' };
@@ -434,7 +473,7 @@ describe('removing runs', () => {
       expect(boxes[oldId]).toEqual(pending);
       expect(api.pushRun).not.toHaveBeenCalled();
 
-      session.screen = 'history';
+      session.screen = 'critiques';
       await openRun(oldId);
       expect(session.run.id).toBe(oldId);
       expect(session.outbox.actions[0].text).toBe('Keep this draft');
@@ -595,7 +634,7 @@ describe('linked projects', () => {
     api.readRun.mockResolvedValue(runFor('home-design-critique', { pageUrl: PAGE_A, runName: 'home' }));
     api.updateLinkedProjects.mockResolvedValue([{ path: '/code/a', status: 'updated' }]);
 
-    await getComments();
+    await getCritique();
 
     expect(api.updateLinkedProjects).toHaveBeenCalledWith('home-design-critique', ['/code/a', '/code/b']);
     expect(session.projectUpdates).toEqual([{ path: '/code/a', status: 'updated' }]);
@@ -621,7 +660,7 @@ describe('linked projects', () => {
     projectsOnDisk();
     session.draft = { pageUrl: PAGE_A, runName: '' };
     api.startRun.mockRejectedValue('Figma said no.');
-    await getComments();
+    await getCritique();
     expect(api.updateLinkedProjects).not.toHaveBeenCalled();
     expect(session.projectUpdates).toBeNull();
   });
@@ -632,7 +671,7 @@ describe('linked projects', () => {
     api.startRun.mockResolvedValue(completed('home-design-critique'));
     api.readRun.mockResolvedValue(runFor('home-design-critique', { pageUrl: PAGE_A, runName: '' }));
     api.updateLinkedProjects.mockResolvedValue([]);
-    await getComments();
+    await getCritique();
     expect(session.projectUpdates).toBeNull();
   });
 
@@ -643,7 +682,7 @@ describe('linked projects', () => {
 
     await pullLinkedPage({ pageUrl: PAGE_B, runName: 'home' });
 
-    expect(session.screen).toBe('comments');
+    expect(session.screen).toBe('critique');
     expect(api.startRun.mock.calls[0][0]).toMatchObject({ pageUrl: PAGE_B, runName: 'home' });
     expect(disk.has('pageUrl')).toBe(false);
   });

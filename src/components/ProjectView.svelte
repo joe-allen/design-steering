@@ -24,12 +24,13 @@
     setDraft,
     setLinks,
     setSaved,
+    touchProject,
   } from '../lib/projects.js';
   import { loadSettings } from '../lib/settings.js';
-  import { openRun, pullLinkedPage, session } from '../lib/session.svelte.js';
+  import { openRun, pullLinkedPage, refreshNavigation, session } from '../lib/session.svelte.js';
   import LinkPages from './LinkPages.svelte';
 
-  let { path, onback, onmoved, onremoved } = $props();
+  let { path, onmoved, onremoved } = $props();
 
   let project = $state(null);
   let info = $state(null);
@@ -170,6 +171,8 @@
       outcomes = null;
       const result = await saveProject(path, $state.snapshot(draft));
       await setLinks(path, result.links, result.manifestDigest);
+      await touchProject(path);
+      refreshNavigation();
       outcomes = result.outcomes;
       await reload();
     });
@@ -212,6 +215,7 @@
       const result = await saveProjectAs(path, to, $state.snapshot(draft), mode);
       await replacePath(path, to);
       await setLinks(to, result.links, result.manifestDigest);
+      await touchProject(to);
       onmoved(to, result.outcomes);
     });
   }
@@ -248,21 +252,20 @@
 </script>
 
 <section class="project">
-  <button type="button" class="action back" onclick={onback}>All projects</button>
+  <!-- <button type="button" class="action back" onclick={onback}>All projects</button> -->
 
-  <header>
+  <div class="e-project__title-action">
     <div>
       <h1>{name}</h1>
       <p class="path muted">{path}</p>
     </div>
-    <div class="head-actions">
-      {#if unsaved}<span class="tag">Unsaved changes</span>{/if}
-      <span class="split">
-        <button type="button" class="action" disabled={busy || info?.missing} onclick={save}>Save</button>
-        <button type="button" class="action" disabled={busy} onclick={chooseSaveAs}>Save As…</button>
-      </span>
-    </div>
-  </header>
+    {#if unsaved}<span class="tag">Unsaved changes</span>{/if}
+    <span class="split">
+      <button type="button" class="action" disabled={busy || info?.missing} onclick={save}>Save</button>
+      <button type="button" class="action" disabled={busy} onclick={chooseSaveAs}>Save As…</button>
+    </span>
+  </div>
+  <div class="head-actions"></div>
 
   {#if error}<p class="note error" role="alert">{error}</p>{/if}
 
@@ -351,7 +354,7 @@
       {:else}
         <p class="note error">{lint.message}</p>
       {/if}
-      <button type="button" class="action" onclick={runLint}>Check again</button>
+      <div class="actions"><button type="button" class="action" onclick={runLint}>Check again</button></div>
     </div>
 
     <h2>Critiques</h2>
@@ -436,12 +439,12 @@
     max-inline-size: 720px;
   }
 
-  header {
+  .e-project__title-action {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     gap: 16px;
-    margin-block: 16px;
+    margin-block-end: 16px;
   }
 
   h1 {

@@ -3,6 +3,7 @@ import {
   deleteRun,
   discardAction,
   editReply,
+  listRuns,
   pushRun,
   queueDone,
   queueReply,
@@ -27,9 +28,14 @@ import { listProjects } from './projects.js';
 
 /** State that must survive switching screens: what is shown, the form draft, and the run in progress. */
 export const session = $state({
-  screen: 'comments',
+  screen: 'critique',
   // The project open on the Projects screen, so coming back from a pull shows it again.
   projectPath: null,
+  // Set by the sidebar's [+] on Projects so the Projects screen opens its New project flow.
+  creatingProject: false,
+  // Newest runs and most recently used projects, shown in the sidebar.
+  recentRuns: [],
+  recentProjects: [],
   run: null,
   pendingCandidate: null,
   critiqueLayout: 'single',
@@ -132,7 +138,21 @@ async function loadRunActions(id) {
 }
 
 /** Restores the remembered page and preferred critique layout. */
+export const RECENT_LIMIT = 4;
+
+/** Reloads the sidebar lists. A list that cannot be read keeps its previous items. */
+export async function refreshNavigation() {
+  const [runs, projects] = await Promise.allSettled([(async () => listRuns())(), (async () => listProjects())()]);
+  if (runs.status === 'fulfilled' && Array.isArray(runs.value)) {
+    session.recentRuns = [...runs.value].sort((a, b) => b.modifiedMs - a.modifiedMs).slice(0, RECENT_LIMIT);
+  }
+  if (projects.status === 'fulfilled' && Array.isArray(projects.value)) {
+    session.recentProjects = projects.value.slice(0, RECENT_LIMIT);
+  }
+}
+
 export async function initSession() {
+  refreshNavigation();
   session.critiqueLayoutReady = false;
   try {
     session.draft.pageUrl = await loadLastPage();
@@ -184,7 +204,7 @@ export async function openRun(id) {
   if (session.pendingCandidate) return;
   if (session.run && !(await finishLocalChanges())) return;
   const version = ++openVersion;
-  session.screen = 'comments';
+  session.screen = 'critique';
   try {
     const run = await readRun(id);
     if (version !== openVersion) return;
@@ -243,6 +263,7 @@ async function performRun({ pageUrl, runName }, { remember }) {
     if (outcome?.kind === 'completed' && outcome.runId) {
       await openRun(outcome.runId);
       await updateProjects(outcome.runId);
+      refreshNavigation();
     } else if (outcome?.kind === 'partialCandidate' && outcome.candidateId && outcome.summary) {
       session.pendingCandidate = {
         candidateId: outcome.candidateId,
@@ -276,6 +297,7 @@ export async function savePartialExport() {
     session.pendingCandidate = null;
     await openRun(id);
     await updateProjects(id);
+    refreshNavigation();
   } catch (error) {
     session.pendingCandidate = null;
     session.error = String(error);
@@ -305,8 +327,8 @@ export async function discardPartialExport() {
   }
 }
 
-/** Starts a run from what is typed in the Comments form. */
-export const getComments = () => performRun(session.draft, { remember: true });
+/** Starts a run from what is typed in the Critique form. */
+export const getCritique = () => performRun(session.draft, { remember: true });
 
 /** Fetches again the page the displayed run came from, leaving the form and remembered page alone. */
 export async function syncRun() {
@@ -323,8 +345,8 @@ export async function syncRun() {
 /** Pulls a project's linked page again from the URL and run name recorded in the link. */
 export async function pullLinkedPage({ pageUrl, runName }) {
   if (session.running || session.queueBusy || session.pendingCandidate) return;
-  await navigateTo('comments');
-  if (session.screen !== 'comments') return;
+  await navigateTo('critique');
+  if (session.screen !== 'critique') return;
   await performRun({ pageUrl, runName }, { remember: false });
 }
 
@@ -340,7 +362,7 @@ export async function startNewPage() {
   session.notice = null;
 }
 
-export function backToComments() {
+export function backToCritique() {
   session.newPage = false;
   session.error = null;
   session.errorNeedsSettings = false;
@@ -354,8 +376,10 @@ export async function removeRun(id) {
   try {
     await deleteRun(id);
   } catch (error) {
+    refreshNavigation();
     return String(error);
   }
+  refreshNavigation();
   if (session.run?.id === id) {
     clearActions();
     session.run = null;
@@ -371,8 +395,10 @@ export async function removeAllRuns() {
     await deleteAllRuns();
   } catch (error) {
     await dropRunIfGone();
+    refreshNavigation();
     return String(error);
   }
+  refreshNavigation();
   clearActions();
   session.run = null;
   session.newPage = false;
@@ -654,6 +680,45 @@ export async function navigateTo(screen) {
   if (session.pendingCandidate) return;
   if (screen !== session.screen && !(await finishLocalChanges())) return;
   session.screen = screen;
+}
+
+/** Shows a project on the Projects screen. Opening does not change its place in the lists. */
+export function showProject(path) {
+  session.creatingProject = false;
+  session.projectPath = path;
+  refreshNavigation();
+}
+
+/** The sidebar's navigation, each action going through navigateTo's guards. */
+export async function goToList(screen) {
+  await navigateTo(screen);
+  if (session.screen !== screen) return;
+  if (screen === 'projects') {
+    session.creatingProject = false;
+    session.projectPath = null;
+  }
+}
+
+export async function openRunFromSidebar(id) {
+  await navigateTo('critique');
+  if (session.screen === 'critique') await openRun(id);
+}
+
+export async function openProjectFromSidebar(path) {
+  await navigateTo('projects');
+  if (session.screen === 'projects') showProject(path);
+}
+
+export async function newCritique() {
+  await navigateTo('critique');
+  if (session.screen === 'critique') await startNewPage();
+}
+
+export async function newProject() {
+  await navigateTo('projects');
+  if (session.screen !== 'projects') return;
+  session.projectPath = null;
+  session.creatingProject = true;
 }
 
 export async function reviewPush() {

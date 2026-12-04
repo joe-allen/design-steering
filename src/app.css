@@ -78,7 +78,7 @@ input {
 
 /* buttons / actions */
 
-button {
+button:not(.e-nav__item--link) {
   position: relative;
   isolation: isolate;
   min-block-size: 48px;
@@ -89,7 +89,7 @@ button {
     outline-offset: -2px;
   }
 
-  &:active {
+  &:not(.e-nav__item--link):active {
     translate: 0 1px;
     scale: 0.99;
   }
@@ -106,23 +106,9 @@ button::after {
   transition: opacity 0.1s ease;
 }
 
-button:hover::after {
+button:not(.e-nav__item--link):hover::after {
   opacity: 0;
 }
-
-/* button::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  box-shadow: 1px 2px 1px rgb(0 0 0 / 8%);
-  pointer-events: none;
-}
-
-button:hover::before {
-  box-shadow: inset 1px 1px 1px rgb(0 0 0 / 8%);
-} */
 
 @media (prefers-reduced-motion: reduce) {
   button::after {

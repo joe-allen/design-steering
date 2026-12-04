@@ -82,6 +82,7 @@ beforeEach(() => {
   Object.assign(session, {
     screen: 'projects',
     projectPath: null,
+    creatingProject: false,
     run: null,
     running: false,
     queueBusy: false,
@@ -101,10 +102,33 @@ describe('projects list', () => {
     expect(screen.getByText('/code/acme-web')).toBeTruthy();
   });
 
-  test('says there are no projects and offers New project', async () => {
+  test('filters by name or path, shows a message when nothing matches, and lists the most recently used first', async () => {
+    disk.set('projects', {
+      version: 1,
+      projects: [
+        { path: '/code/acme-web', draft: [], saved: null, usedMs: 1 },
+        { path: '/work/mobile', draft: [], saved: null, usedMs: 2 },
+      ],
+    });
+    render(Projects);
+    await screen.findByText('mobile');
+    expect(screen.getAllByRole('listitem').map((item) => within(item).getByRole('strong').textContent)).toEqual([
+      'mobile',
+      'acme-web',
+    ]);
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'ACME');
+    expect(screen.queryByText('mobile')).toBeNull();
+    expect(screen.getByText('acme-web')).toBeTruthy();
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Search' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), '/work');
+    expect(screen.getByText('mobile')).toBeTruthy();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'zzz');
+    expect(screen.getByText('No projects match “/workzzz”.')).toBeTruthy();
+  });
+
+  test('says there are no projects', async () => {
     render(Projects);
     expect(await screen.findByText('No projects yet.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'New project' })).toBeTruthy();
   });
 
   test('removing a project forgets it and changes nothing in its folder', async () => {
@@ -122,8 +146,8 @@ describe('projects list', () => {
 
 describe('new project', () => {
   async function startNew() {
+    session.creatingProject = true;
     render(Projects);
-    await userEvent.click(await screen.findByRole('button', { name: 'New project' }));
     await userEvent.click(screen.getByRole('button', { name: 'Choose folder' }));
   }
 
@@ -345,7 +369,7 @@ describe('project view', () => {
     await userEvent.click(pull);
     await waitFor(() => expect(api.startRun).toHaveBeenCalled());
     expect(api.startRun.mock.calls[0][0]).toMatchObject({ pageUrl: HOME.pageUrl, runName: 'home' });
-    expect(session.screen).toBe('comments');
+    expect(session.screen).toBe('critique');
     expect(screen.getByRole('button', { name: 'Pull Home from Figma' }).disabled).toBe(true);
   });
 

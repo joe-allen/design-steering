@@ -13,4 +13,7 @@ CHANGELOG.md
 openspec/
 .agents/
 
+# Upstream documentation examples contain diff markers inside code fences.
+.github/skills/svelte-core-bestpractices/references/
+
 ui-design/

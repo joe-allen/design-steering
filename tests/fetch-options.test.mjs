@@ -241,8 +241,8 @@ test('images on: each frame is saved with pins drawn in, clean, and described in
   assert.deepEqual(readdirSync(join(screens, 'clean')), ['1-frame-a.png']);
   const rows = JSON.parse(readFileSync(join(out, 'checkout-design-critique', 'checkout-figma-comments.json'), 'utf8'));
   assert.ok(rows.length > 0 && rows.every((row) => row.screen_image_path === 'screens/1-frame-a.png'));
-  // Frame A is 100x100 design units exported at 2x, so a 28-unit pin is 56px with a 2px outline.
-  const circle = { r: 27, stroke: 2, fontSize: 26.88 };
+  // Frame A is 100x100 design units exported at 2x, so a 40-unit pin is 80px with a 2px outline.
+  const circle = { r: 39, stroke: 2, fontSize: 38.4 };
   const data = JSON.parse(readFileSync(join(screens, 'pins.json'), 'utf8'));
   assert.deepEqual(data, {
     version: 1,
@@ -252,8 +252,8 @@ test('images on: each frame is saved with pins drawn in, clean, and described in
         height: 200,
         pins: [
           // Pin 1 sits 20px from the corner and is clamped so its circle stays inside the frame.
-          { number: '1', cx: 28, cy: 28, ...circle, textY: 28 + 26.88 * 0.35 },
-          { number: '2', cx: 100, cy: 100, ...circle, textY: 100 + 26.88 * 0.35 },
+          { number: '1', cx: 40, cy: 40, ...circle, textY: 40 + circle.fontSize * 0.35 },
+          { number: '2', cx: 100, cy: 100, ...circle, textY: 100 + circle.fontSize * 0.35 },
         ],
       },
     },

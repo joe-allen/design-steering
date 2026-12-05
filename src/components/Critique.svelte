@@ -107,7 +107,7 @@
     block-size: auto;
     margin-block: 24px 12px;
     margin-inline: 0;
-    border-radius: 8px;
+    border-radius: var(--radius);
     inline-size: 100%;
   }
 
@@ -117,7 +117,7 @@
     min-block-size: 0;
     padding: 0;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: none;
   }
 
@@ -135,7 +135,7 @@
   }
 
   .critique :global(.image-zoom:focus-visible img) {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--foreground);
     outline-offset: 2px;
   }
 

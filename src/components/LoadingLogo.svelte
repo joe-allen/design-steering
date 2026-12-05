@@ -30,7 +30,7 @@
      (not 1) so that, when hidden, the next dash starts beyond the path's end instead of leaving
      a sliver there. The hidden offset is slightly past 1 so the round cap leaves no dot. */
   path {
-    stroke: var(--ink);
+    stroke: var(--foreground);
     stroke-width: 1.7;
     stroke-linecap: round;
     stroke-linejoin: round;

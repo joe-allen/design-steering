@@ -214,8 +214,8 @@
     border: 0;
     background: none;
     padding: 3px 6px 4px;
-    border-radius: 3px;
-    background: var(--ink);
+    border-radius: var(--radius);
+    background: var(--foreground);
     color: #fff;
     font-weight: 700;
     cursor: pointer;
@@ -224,7 +224,7 @@
 
     &.inline--bg-light {
       background: #fff;
-      color: var(--ink);
+      color: var(--foreground);
     }
   }
 
@@ -266,14 +266,14 @@
     inline-size: 100%;
     padding: 12px;
     border: 1px solid transparent;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--card);
-    color: var(--ink);
+    color: var(--foreground);
     font: inherit;
     resize: vertical;
   }
   textarea:focus {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--foreground);
   }
   .buttons {
     display: flex;
@@ -285,9 +285,9 @@
     min-block-size: 36px;
     padding: 6px 12px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--card);
-    color: var(--ink);
+    color: var(--foreground);
     font: inherit;
     font-weight: 700;
     cursor: pointer;

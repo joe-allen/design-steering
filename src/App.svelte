@@ -1,4 +1,5 @@
 <script>
+  import './app.css';
   import CritiqueScreen from './screens/CritiqueScreen.svelte';
   import Projects from './screens/Projects.svelte';
   import Critiques from './screens/Critiques.svelte';
@@ -27,7 +28,7 @@
   <aside class="sidebar">
     <div class="brand">
       <img class="logo" src={logo} alt="" width="92" height="92" />
-      <span class="brand-name">Design<br />Steering</span>
+      <span class="brand-name font-sans">Design<br />Steering</span>
     </div>
     <nav>
       <section class="group" aria-label="Projects">
@@ -112,7 +113,7 @@
       >
         <path
           d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
-        /><circle cx="12" cy="12" r="3" />
+        ></path><circle cx="12" cy="12" r="3"></circle>
       </svg>
     </button>
   </aside>
@@ -184,12 +185,10 @@
   }
 
   .heading,
-  .e-nav__item,
   .add {
     border: 0;
-    border-radius: 6px;
     background: transparent;
-    color: var(--ink);
+    color: var(--foreground);
     font: inherit;
     cursor: pointer;
   }
@@ -204,6 +203,7 @@
 
   .e-nav__item {
     display: block;
+    border-radius: var(--radius);
     inline-size: 100%;
     padding: 8px 12px;
     font-size: 14px;
@@ -211,7 +211,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
   .add {
@@ -228,7 +228,7 @@
     line-height: 0;
     background: none !important;
     border: none !important;
-    border-radius: 8px;
+    border-radius: var(--radius);
 
     &::after {
       box-shadow: none;
@@ -237,7 +237,7 @@
     & path,
     & circle {
       fill: none;
-      stroke: var(--ink);
+      stroke: var(--foreground);
       stroke-width: 1.4;
       stroke-linecap: round;
       stroke-linejoin: round;
@@ -245,14 +245,14 @@
   }
 
   .active {
-    background: var(--surface-active) !important;
+    background: var(--muted) !important;
   }
 
   .panel {
     position: relative;
     min-block-size: 0;
     overflow: hidden;
-    border-radius: 20px;
-    background: var(--surface);
+    border-radius: calc(var(--radius) * 4);
+    background: var(--muted);
   }
 </style>

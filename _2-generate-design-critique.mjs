@@ -200,7 +200,7 @@ for (const [frame, items] of frames) {
   const body = renderThreads(items);
   if (image) {
     withImage.push(
-      `<a href="./screens/${image}"><img src="./screens/${image}" alt="Frame ${number}" style="max-width: 400px;"></a>\n\n${body}\n`,
+      `<a href="./screens/${image}"><img src="./screens/${image}" alt="Frame ${number}" style="max-width: 700px;"></a>\n\n${body}\n`,
     );
   } else {
     general.push(body);

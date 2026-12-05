@@ -84,7 +84,7 @@
     align-items: center;
     gap: 12px;
     padding: 12px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--card);
     font-size: 14px;
   }
@@ -95,7 +95,7 @@
 
   .tag {
     padding: 3px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius);
     background: var(--surface-item);
     font-size: 11px;
     font-weight: 700;
@@ -109,7 +109,7 @@
 
   .note {
     font-size: 14px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
   .note.error {

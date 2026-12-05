@@ -1,6 +1,8 @@
 <script>
   import { open } from '@tauri-apps/plugin-dialog';
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { wireUp, release } from 'button-sounds';
+
   import {
     lintDesign,
     listPages,
@@ -30,7 +32,41 @@
   import { openRun, pullLinkedPage, refreshNavigation, session } from '../lib/session.svelte.js';
   import LinkPages from './LinkPages.svelte';
 
+  // Grab a reference to the element you want to add sounds to:
+  function buttonSound(button) {
+    wireUp(
+      button,
+      'hi75-soft',
+      // Optionally provide custom parameters:
+      {
+        volume: 0.2,
+        pitchVariation: 0.2,
+        lofi: true,
+        lofiOptions: {
+          bits: 4,
+          downsample: 0.925,
+        },
+      },
+    );
+  }
+
+  function linkSound() {
+    release('hi75-soft', {
+      volume: 0.2,
+      pitchVariation: 0.2,
+      lofi: true,
+      lofiOptions: {
+        bits: 4,
+        downsample: 0.925,
+      },
+    });
+  }
+
+  import { ButtonGroup, Button, DropdownMenu } from '$lib/components';
+  import { MoreHorizontal, ArrowDownToLine } from '$lib/icons';
+
   let { path, onmoved, onremoved } = $props();
+  let label = $state('markdown');
 
   let project = $state(null);
   let info = $state(null);
@@ -256,8 +292,32 @@
 
   <div class="e-project__title-action">
     <div>
+      <ButtonGroup.Root>
+        <Button {@attach buttonSound}><span class="sr-only">Download</span><ArrowDownToLine color="#fff" /></Button>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {@attach buttonSound}
+                {...props}
+                class="pointer-events-auto"
+                size="icon"
+                aria-label="More Options"
+              >
+                <MoreHorizontal />
+              </Button>
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end" class="w-1/4 min-w-32">
+            <DropdownMenu.RadioGroup bind:value={label}>
+              <DropdownMenu.RadioItem onclick={linkSound} value="markdown">Markdown</DropdownMenu.RadioItem>
+              <DropdownMenu.RadioItem onclick={linkSound} value="pdf">PDF</DropdownMenu.RadioItem>
+            </DropdownMenu.RadioGroup>
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+      </ButtonGroup.Root>
       <h1>{name}</h1>
-      <p class="path muted">{path}</p>
+      <p class="path text-muted">{path}</p>
     </div>
     {#if unsaved}<span class="tag">Unsaved changes</span>{/if}
     <span class="split">
@@ -458,6 +518,7 @@
   }
 
   .path {
+    color: var(--muted-foreground);
     margin: 0;
     font-size: 13px;
     word-break: break-all;
@@ -496,7 +557,7 @@
     align-items: center;
     gap: 12px;
     padding: 12px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--card);
     font-size: 14px;
   }
@@ -512,7 +573,7 @@
 
   .tag {
     padding: 3px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius);
     background: var(--surface-item);
     font-size: 11px;
     font-weight: 700;
@@ -520,7 +581,7 @@
 
   .note {
     font-size: 14px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
   .note.error {
@@ -531,7 +592,7 @@
     margin-block: 16px;
     padding-block: 12px;
     padding-inline: 16px;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: var(--card);
   }
 
@@ -544,9 +605,9 @@
     padding-block: 8px;
     padding-inline: 12px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: var(--surface-item);
-    color: var(--ink);
+    color: var(--foreground);
     font: inherit;
     font-size: 12px;
     font-weight: 700;

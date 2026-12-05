@@ -25,14 +25,14 @@
         "script-src": "'self'",
         "style-src": "'self'",
         "img-src": "'self' asset: http://asset.localhost",
-        "connect-src": "ipc: http://ipc.localhost"
+        "connect-src": "'self' ipc: http://ipc.localhost"
       },
       "devCsp": {
         "default-src": "'self'",
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' asset: http://asset.localhost",
-        "connect-src": "ipc: http://ipc.localhost ws://localhost:1420"
+        "connect-src": "'self' ipc: http://ipc.localhost ws://localhost:1420"
       },
       "assetProtocol": {
         "enable": true,

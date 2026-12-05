@@ -139,10 +139,10 @@ function pinOverlay(doc, entry) {
 }
 
 // Smallest on-screen pin diameter, outline included, so numbers stay legible on large frames.
-export const MIN_PIN_PX = 32;
+export const MIN_VIEWER_PIN_DIAMETER_PX = 40;
 
 /**
- * Enlarges the pins of one `span.screen-image` so none is drawn smaller than MIN_PIN_PX at its
+ * Enlarges the pins of one `span.screen-image` so none is drawn below the viewer minimum at its
  * current display width, keeping each centre and pulling enlarged pins back inside the image.
  */
 export function fitPins(wrapper) {
@@ -153,7 +153,7 @@ export function fitPins(wrapper) {
   const scale = shown / width;
   for (const group of svg.querySelectorAll('g.pin')) {
     const [cx, cy, r, stroke, fontSize, textY] = group.getAttribute('data-pin').split(' ').map(Number);
-    const grow = Math.max(1, MIN_PIN_PX / ((2 * r + stroke) * scale));
+    const grow = Math.max(1, MIN_VIEWER_PIN_DIAMETER_PX / ((2 * r + stroke) * scale));
     const outer = (r + stroke / 2) * grow;
     const x = Math.min(Math.max(cx, outer), width - outer);
     const y = Math.min(Math.max(cy, outer), height - outer);

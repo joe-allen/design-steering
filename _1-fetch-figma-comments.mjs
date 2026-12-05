@@ -375,7 +375,7 @@ if (wantImages) {
     fail('Drawing pins needs the "sharp" package. Run `npm install`, or use --images=false.');
   }
 
-  const PIN_SIZE = 28; // diameter in Figma design units; scaled with the export
+  const PNG_PIN_DIAMETER_FIGMA_UNITS = 40; // Scaled to the actual PNG export resolution.
   const PIN_COLOR = '#2EA5F7';
 
   /**
@@ -385,7 +385,7 @@ if (wantImages) {
   function pinGeometry(frame, width, height) {
     if (!frame.box) return [];
     const ratio = width / frame.box.width; // actual export scale (Figma may downscale large frames)
-    const d = PIN_SIZE * ratio;
+    const d = PNG_PIN_DIAMETER_FIGMA_UNITS * ratio;
     const r = d / 2;
     const stroke = Math.max(1, ratio);
     return frame.pins.map(({ thread, x, y }) => {

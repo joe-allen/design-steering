@@ -267,7 +267,7 @@
     padding-block: 0;
     padding-inline: 12px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--card);
     font-size: 14px;
   }
@@ -304,7 +304,7 @@
     align-items: center;
     gap: 12px;
     padding: 12px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--card);
     font-size: 14px;
   }
@@ -315,7 +315,7 @@
 
   .note {
     font-size: 14px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
   .note.error {

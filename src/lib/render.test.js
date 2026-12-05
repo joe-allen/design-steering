@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { MIN_PIN_PX, fitPins, handleCritiqueClick, renderCritique, threadLink } from './render.js';
+import { MIN_VIEWER_PIN_DIAMETER_PX, fitPins, handleCritiqueClick, renderCritique, threadLink } from './render.js';
 
 const toUrl = (path) => `asset://localhost/${encodeURIComponent(path)}`;
 const render = (markdown) => renderCritique(markdown, { runDir: '/data/runs/home-design-critique', toUrl });
@@ -15,7 +15,7 @@ describe('renderCritique', () => {
       [
         '# Design critique',
         '',
-        '<a href="./screens/1-frame-a.png"><img src="./screens/1-frame-a.png" alt="Frame 1" style="max-width: 400px;"></a>',
+        '<a href="./screens/1-frame-a.png"><img src="./screens/1-frame-a.png" alt="Frame 1" style="max-width: 700px;"></a>',
         '',
         '- [ ] **1**: Make this bigger [Resolved]',
       ].join('\n'),
@@ -191,10 +191,10 @@ describe('pin overlay', () => {
     // At 500px wide a 56px pin would be 14px, so it is enlarged to the minimum.
     const [centre, corner] = shownAt(500);
     expect(centre).toMatchObject({ cx: 1000, cy: 500 });
-    expect(centre.shown).toBeCloseTo(MIN_PIN_PX);
-    expect(centre.fontSize).toBeCloseTo((26.88 * MIN_PIN_PX) / 14);
+    expect(centre.shown).toBeCloseTo(MIN_VIEWER_PIN_DIAMETER_PX);
+    expect(centre.fontSize).toBeCloseTo((26.88 * MIN_VIEWER_PIN_DIAMETER_PX) / 14);
     // The enlarged corner pin is pulled back inside the image.
-    const outer = (28 * MIN_PIN_PX) / 14;
+    const outer = (28 * MIN_VIEWER_PIN_DIAMETER_PX) / 14;
     expect(corner.cx).toBeCloseTo(outer);
     expect(corner.cy).toBeCloseTo(outer);
 

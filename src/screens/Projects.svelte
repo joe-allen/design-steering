@@ -128,7 +128,7 @@
     padding-block: 0;
     padding-inline: 12px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--card);
     font: inherit;
     font-size: 14px;
@@ -157,9 +157,9 @@
     gap: 4px;
     padding: 12px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius);
     background: var(--card);
-    color: var(--ink);
+    color: var(--foreground);
     font: inherit;
     font-size: 14px;
     font-weight: 400;
@@ -173,9 +173,9 @@
     padding-block: 8px;
     padding-inline: 12px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: var(--card);
-    color: var(--ink);
+    color: var(--foreground);
     font: inherit;
     font-size: 12px;
     font-weight: 700;
@@ -188,7 +188,7 @@
     margin-block-end: 24px;
     padding-block: 12px;
     padding-inline: 16px;
-    border-radius: 8px;
+    border-radius: var(--radius);
     background: var(--card);
   }
 
@@ -213,7 +213,7 @@
 
   .note {
     font-size: 14px;
-    color: var(--muted);
+    color: var(--muted-foreground);
   }
 
   .note.error {

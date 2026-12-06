@@ -7,10 +7,12 @@ const {
   DEFAULT_SETTINGS,
   forgetPage,
   loadCritiqueLayout,
+  loadInterfaceLanguage,
   loadLastPage,
   loadSettings,
   rememberPage,
   saveCritiqueLayout,
+  saveInterfaceLanguage,
   saveSettings,
 } = await import('./settings.js');
 
@@ -75,5 +77,25 @@ describe('settings store', () => {
     disk.set('critiqueLayout', 'sideways');
     await expect(loadCritiqueLayout()).rejects.toThrow('Unknown critique layout');
     await expect(saveCritiqueLayout('sideways')).rejects.toThrow('Unknown critique layout');
+  });
+
+  test('interface language defaults to English when absent or unsupported', async () => {
+    expect(await loadInterfaceLanguage()).toBe('en');
+    disk.set('interfaceLanguage', 'ar');
+    expect(await loadInterfaceLanguage()).toBe('en');
+    await expect(saveInterfaceLanguage('ar')).rejects.toThrow('Unsupported interface language');
+  });
+
+  test('interface language round-trips without touching other settings or becoming a script option', async () => {
+    await saveSettings({ ...DEFAULT_SETTINGS, token: 'figd_abc', nodePath: '/n' });
+    await rememberPage('https://figma.test/p');
+    await saveInterfaceLanguage('es');
+
+    expect(await loadInterfaceLanguage()).toBe('es');
+    expect(await loadSettings()).toEqual({ ...DEFAULT_SETTINGS, token: 'figd_abc', nodePath: '/n' });
+    expect(await loadLastPage()).toBe('https://figma.test/p');
+
+    await saveSettings({ ...DEFAULT_SETTINGS, token: 'figd_xyz' });
+    expect(await loadInterfaceLanguage()).toBe('es');
   });
 });

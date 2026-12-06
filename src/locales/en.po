@@ -1,0 +1,103 @@
+msgid ""
+msgstr ""
+"Source-Language: en\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2\n"
+"X-Plurals-Order: one, other\n"
+
+#: src/App.svelte
+#: src/App.svelte
+msgid "Projects"
+msgstr "Projects"
+
+#: src/App.svelte
+msgid "New project"
+msgstr "New project"
+
+#: src/App.svelte
+#: src/App.svelte
+msgid "Critiques"
+msgstr "Critiques"
+
+#: src/App.svelte
+msgid "New critique"
+msgstr "New critique"
+
+#: src/App.svelte
+#: src/screens/Settings.svelte
+msgid "Settings"
+msgstr "Settings"
+
+#. 0: error
+#: src/screens/Settings.svelte
+msgid "Could not read settings: {0}"
+msgstr "Could not read settings: {0}"
+
+#: src/screens/Settings.svelte
+msgid "Settings saved."
+msgstr "Settings saved."
+
+#. 0: error
+#: src/screens/Settings.svelte
+msgid "Could not save settings: {0}"
+msgstr "Could not save settings: {0}"
+
+#: src/screens/Settings.svelte
+msgid "Token cleared. Save to remove it from the settings file."
+msgstr "Token cleared. Save to remove it from the settings file."
+
+#. 0: version; 1: path
+#: src/screens/Settings.svelte
+msgid "Found Node {0} at {1}"
+msgstr "Found Node {0} at {1}"
+
+#: src/screens/Settings.svelte
+msgid "Clear token"
+msgstr "Clear token"
+
+#: src/screens/Settings.svelte
+msgid "Figma Personal Access Token"
+msgstr "Figma Personal Access Token"
+
+#: src/screens/Settings.svelte
+msgid "Include frame images"
+msgstr "Include frame images"
+
+#: src/screens/Settings.svelte
+msgid "Show comment author"
+msgstr "Show comment author"
+
+#: src/screens/Settings.svelte
+msgid "Detected automatically when empty"
+msgstr "Detected automatically when empty"
+
+#: src/screens/Settings.svelte
+msgid "Detect"
+msgstr "Detect"
+
+#: src/screens/Settings.svelte
+msgid "Node path (optional)"
+msgstr "Node path (optional)"
+
+#: src/screens/Settings.svelte
+msgid "Save"
+msgstr "Save"
+
+#: src/screens/Settings.svelte
+msgid "Logo credit: <0>@zalhanilll</0>"
+msgstr "Logo credit: <0>@zalhanilll</0>"
+
+#: src/screens/Settings.svelte
+msgid "Could not load that language. The interface language was not changed."
+msgstr "Could not load that language. The interface language was not changed."
+
+#: src/screens/Settings.svelte
+msgid "Language changed, but the selection could not be saved."
+msgstr "Language changed, but the selection could not be saved."
+
+#: src/screens/Settings.svelte
+msgid "Interface language"
+msgstr "Interface language"

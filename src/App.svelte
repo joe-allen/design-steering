@@ -28,6 +28,7 @@
   <aside class="sidebar">
     <div class="brand">
       <img class="logo" src={logo} alt="" width="92" height="92" />
+      <!-- @wc-ignore -->
       <span class="brand-name font-sans">Design<br />Steering</span>
     </div>
     <nav>

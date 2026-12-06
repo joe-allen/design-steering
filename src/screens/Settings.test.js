@@ -1,18 +1,24 @@
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import pkg from '../../package.json';
-import { disk } from '../test/fake-store.js';
+import { disk, faults } from '../test/fake-store.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('../test/fake-store.js'));
 vi.mock('../lib/api.js', () => ({ detectNode: vi.fn() }));
 
 const { detectNode } = await import('../lib/api.js');
 const { default: Settings } = await import('./Settings.svelte');
+const { applyLanguage } = await import('../lib/locale.svelte.js');
 
 beforeEach(() => {
   disk.clear();
   vi.mocked(detectNode).mockReset();
+});
+
+afterEach(async () => {
+  faults.save = null;
+  await applyLanguage('en');
 });
 
 const renderLoaded = async () => {
@@ -68,5 +74,49 @@ describe('Settings screen', () => {
     vi.mocked(detectNode).mockRejectedValueOnce('Node 22.9 or later is required.');
     await userEvent.click(screen.getByRole('button', { name: 'Detect' }));
     await screen.findByText('Node 22.9 or later is required.');
+  });
+
+  test('the language picker is first in tab order; choosing Español translates Settings live and keeps unsaved edits unsaved', async () => {
+    await renderLoaded();
+    const nodePath = screen.getByLabelText(/Node path/);
+    await userEvent.type(nodePath, '/opt/node');
+
+    const picker = screen.getByRole('combobox', { name: 'Interface language' });
+    expect(picker.value).toBe('en');
+    expect([...picker.options].map((option) => option.textContent)).toEqual(['English', 'Español']);
+    nodePath.blur();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(picker);
+    await userEvent.selectOptions(picker, 'es');
+
+    await screen.findByRole('heading', { name: 'Configuración' });
+    expect(screen.getByRole('combobox', { name: 'Idioma de la interfaz' })).toBe(picker);
+    expect(screen.getByRole('button', { name: 'Guardar' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Incluir imágenes de los marcos' })).toBeTruthy();
+    expect(document.documentElement.lang).toBe('es');
+    expect(screen.getByLabelText(/Ruta de Node/)).toBe(nodePath);
+    expect(nodePath.value).toBe('/opt/node');
+    expect(disk.get('interfaceLanguage')).toBe('es');
+    expect(disk.has('nodePath')).toBe(false);
+
+    await userEvent.selectOptions(picker, 'en');
+    await screen.findByRole('heading', { name: 'Settings' });
+    expect(document.documentElement.lang).toBe('en');
+    expect(nodePath.value).toBe('/opt/node');
+  });
+
+  test('status messages use the selected language', async () => {
+    await renderLoaded();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Interface language' }), 'es');
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }));
+    await screen.findByText('Configuración guardada.');
+  });
+
+  test('a failed language save switches but says the selection could not be saved', async () => {
+    await renderLoaded();
+    faults.save = new Error('disk full');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Interface language' }), 'es');
+    expect((await screen.findByText(/no se pudo guardar la selección/)).getAttribute('role')).toBe('status');
+    expect(disk.has('interfaceLanguage')).toBe(false);
   });
 });

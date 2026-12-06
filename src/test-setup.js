@@ -10,3 +10,13 @@ HTMLDialogElement.prototype.showModal = function () {
 HTMLDialogElement.prototype.close = function () {
   this.open = false;
 };
+
+// Components render empty text until a catalog is loaded, as in main.js before mounting.
+import { beforeEach } from 'vitest';
+import { loadLocale } from 'wuchale/load-utils';
+import './locales/main.loader.svelte.js';
+
+beforeEach(async () => {
+  await loadLocale('en');
+  document.documentElement.lang = 'en';
+});

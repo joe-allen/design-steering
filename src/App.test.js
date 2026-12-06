@@ -1,10 +1,11 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import App from './App.svelte';
 import { disk } from './test/fake-store.js';
 import { listRuns, readProject, readRun } from './lib/api.js';
 import { session } from './lib/session.svelte.js';
+import { applyLanguage } from './lib/locale.svelte.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('./test/fake-store.js'));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
@@ -49,6 +50,8 @@ beforeEach(() => {
   });
   seed();
 });
+
+afterEach(() => applyLanguage('en'));
 
 describe('navigation shell', () => {
   test('on launch shows the Critique form and marks nothing active', async () => {
@@ -155,5 +158,37 @@ describe('navigation shell', () => {
     expect(session.screen).toBe('critique');
     expect(session.creatingProject).toBe(false);
     session.pendingCandidate = null;
+  });
+});
+
+describe('interface language in the shell', () => {
+  test('choosing Español translates navigation without remounting Settings or renaming user content', async () => {
+    seed({ runs: [run('r1', 'Página de inicio — home', 1)], projects: [project('/p/Checkout 結帳', 1)] });
+    render(App);
+    await userEvent.click(navItem('Settings'));
+    const nodePath = await screen.findByLabelText(/Node path/);
+    await userEvent.type(nodePath, '/opt/node');
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Interface language' }), 'es');
+
+    await screen.findByRole('heading', { name: 'Configuración' });
+    expect(navItem('Configuración').getAttribute('aria-current')).toBe('page');
+    expect(
+      within(screen.getByRole('region', { name: 'Proyectos' })).getByRole('button', { name: 'Nuevo proyecto' }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'Críticas' })).getByRole('button', { name: 'Nueva crítica' }),
+    ).toBeTruthy();
+    expect(navItem('Checkout 結帳')).toBeTruthy();
+    expect(navItem('Página de inicio — home')).toBeTruthy();
+    expect(document.querySelector('.brand-name').textContent).toBe('DesignSteering');
+    expect(screen.getByLabelText(/Ruta de Node/)).toBe(nodePath);
+    expect(nodePath.value).toBe('/opt/node');
+    expect(session.screen).toBe('settings');
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Idioma de la interfaz' }), 'en');
+    await screen.findByRole('heading', { name: 'Settings' });
+    expect(navItem('Projects')).toBeTruthy();
+    expect(nodePath.value).toBe('/opt/node');
   });
 });

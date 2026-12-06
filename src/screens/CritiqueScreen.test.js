@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { disk } from '../test/fake-store.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('../test/fake-store.js'));
@@ -46,6 +46,7 @@ const {
 } = await import('../lib/api.js');
 const { initSession, openRun, session, removeRun } = await import('../lib/session.svelte.js');
 const { default: CritiqueScreen } = await import('./CritiqueScreen.svelte');
+const { applyLanguage, selectLanguage } = await import('../lib/locale.svelte.js');
 
 const PAGE_A = 'https://www.figma.com/design/A/f?node-id=1-1';
 const PAGE_B = 'https://www.figma.com/design/B/f?node-id=2-2';
@@ -1294,5 +1295,30 @@ describe('linked project notice', () => {
   test('shows no notice when no project links the page', () => {
     render(CritiqueScreen);
     expect(screen.queryByRole('status', { name: 'Linked projects' })).toBeNull();
+  });
+});
+
+describe('interface language', () => {
+  afterEach(() => applyLanguage('en'));
+
+  test('Spanish navigation leaves a multilingual critique verbatim and is never a run option', async () => {
+    await selectLanguage('es');
+    const comments = ['Increase the contrast', 'Aumenta el contraste', 'コントラストを上げる', 'زيادة التباين'];
+    vi.mocked(startRun).mockResolvedValue(completed('mixed'));
+    vi.mocked(readRun).mockResolvedValue({
+      ...makeRun('mixed', PAGE_A),
+      markdown: `# Design critique\n\n${comments.map((c, i) => `- [ ] **${i + 1}**: ${c}`).join('\n')}\n`,
+    });
+
+    render(CritiqueScreen);
+    await userEvent.type(urlInput(), PAGE_A);
+    await userEvent.click(button('Get critique'));
+
+    await screen.findByRole('heading', { name: 'Design critique' });
+    for (const comment of comments) expect(screen.getByText(comment, { exact: false })).toBeTruthy();
+    expect(disk.get('interfaceLanguage')).toBe('es');
+    const options = vi.mocked(startRun).mock.calls[0][0];
+    expect(Object.keys(options).sort()).toEqual(['images', 'nodePath', 'pageUrl', 'runName', 'token', 'user']);
+    expect(Object.values(options)).not.toContain('es');
   });
 });

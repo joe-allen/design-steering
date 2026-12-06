@@ -1,11 +1,29 @@
 <script>
   import { detectNode } from '../lib/api.js';
   import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../lib/settings.js';
+  import { interfaceLanguage, selectLanguage } from '../lib/locale.svelte.js';
+
+  // Language names stay in their own language regardless of the active catalog.
+  const LANGUAGE_NAMES = { en: /* @wc-ignore */ 'English', es: /* @wc-ignore */ 'Español' };
 
   let settings = $state({ ...DEFAULT_SETTINGS });
   let loaded = $state(false);
   let status = $state(null);
   let nodeStatus = $state(null);
+  let languageStatus = $state(null);
+
+  async function changeLanguage(event) {
+    const select = event.currentTarget;
+    const result = await selectLanguage(select.value);
+    if (result === 'load-failed') {
+      select.value = interfaceLanguage.current;
+      languageStatus = { ok: false, text: 'Could not load that language. The interface language was not changed.' };
+    } else if (result === 'save-failed') {
+      languageStatus = { ok: false, text: 'Language changed, but the selection could not be saved.' };
+    } else {
+      languageStatus = null;
+    }
+  }
 
   loadSettings().then(
     (value) => {
@@ -48,6 +66,18 @@
 <section class="screen">
   <div class="scroll">
     <h1>Settings</h1>
+
+    <label class="language">
+      <span>Interface language</span>
+      <select value={interfaceLanguage.current} onchange={changeLanguage}>
+        {#each Object.entries(LANGUAGE_NAMES) as [code, name] (code)}
+          <option value={code} lang={code}>{name}</option>
+        {/each}
+      </select>
+      {#if languageStatus}
+        <span class="note" class:error={!languageStatus.ok} role="status">{languageStatus.text}</span>
+      {/if}
+    </label>
 
     {#if loaded}
       <form onsubmit={(event) => (event.preventDefault(), save())}>
@@ -98,6 +128,7 @@
     <div class="e-settings__footer-start">
       Logo credit: <a target="_blank" href="https://thenounproject.com/creator/zalhanilll/">@zalhanilll</a>
     </div>
+    <!-- @wc-ignore -->
     <div class="e-settings__footer-end">v{__APP_VERSION__}</div>
   </div>
 </section>
@@ -115,6 +146,21 @@
     flex-direction: column;
     gap: 8px;
     font-size: 15px;
+  }
+
+  .language {
+    max-inline-size: 560px;
+    margin-block-end: 24px;
+  }
+
+  select {
+    align-self: flex-start;
+    padding-block: 6px;
+    padding-inline: 12px;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--card);
+    font-size: 14px;
   }
 
   input[type='text'],

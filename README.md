@@ -46,6 +46,8 @@ The app runs these same two scripts for you and uses a separate internal worker 
 
    Click **Save**. The token is stored as plain text in the app's settings file. **Clear token**, followed by **Save**, removes it.
 
+   **Interface language** (top of Settings) switches between English and Español immediately and is remembered on its own, without **Save** and without saving other unsaved fields. It works offline. In this preview only the sidebar and Settings are translated; other screens stay in English. Critiques, comments, replies, project names and downloads are never translated, and the language is not passed to the scripts.
+
 2. Open **Critique** (the **+** beside Critiques in the sidebar), enter the **Figma Page URL** (the link to the Figma page, or to a top-level frame on it) and an optional **Run name** (names the run folder instead of using the Figma page name), then click **Get critique**. The URL is remembered and pre-fills next time. Progress shows while it runs. If the run fails, its error message replaces the live output; otherwise, the critique appears with these actions:
    - **Pull from Figma** fetches the same page again as a new run, using the page the displayed run came from (also for runs opened from the Critiques list). It never posts changes or copies the earlier run's queue. It is shown while the critique is locked or there are no updates ready to send.
    - **Unlock critique** enables inline reply and done controls. **Lock critique** returns to the read-only preview without sending pending work.
@@ -91,6 +93,16 @@ npm run test:all           # every check CI runs: formatting, lint, types, confi
 ```
 
 `npm run stage` accepts a target, for example `node scripts/stage-scripts.mjs darwin-x64`, to bundle the image library for another platform. Pushing a tag that starts with `v` runs the release workflow, which builds the two macOS installers and the Windows installer and attaches them to a draft GitHub release.
+
+#### Translations
+
+Interface text is extracted with [Wuchale](https://wuchale.dev) from the files listed in [wuchale.config.js](wuchale.config.js) (currently the app shell and Settings) into `src/locales/en.po` and `src/locales/es.po`. After changing text in those files:
+
+1. Run `npx wuchale --clean` to extract new messages and drop unused ones.
+2. Fill in every empty `msgstr` in `src/locales/es.po`.
+3. Run `npx wuchale status` and confirm Spanish shows 0 untranslated, then `npx wuchale check`.
+
+`npm run dev` and `npm run build` compile the catalogs automatically into `src/locales/.wuchale/` (ignored by git). Mark text that must not be translated, such as brand names, with `<!-- @wc-ignore -->` or `/* @wc-ignore */`.
 
 The desktop icon uses the bull from [ui-design/logo.svg](ui-design/logo.svg) on a padded white rounded-square tile. Its source is [src-tauri/app-icon.svg](src-tauri/app-icon.svg); regenerate [src-tauri/icons/](src-tauri/icons/) with `npm run tauri -- icon src-tauri/app-icon.svg`. Keep the desktop assets only; the generated `android/` and `ios/` icon folders are not used.
 

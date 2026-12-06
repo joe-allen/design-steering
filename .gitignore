@@ -6,3 +6,4 @@ src-tauri/gen
 src-tauri/resources/scripts/*
 !src-tauri/resources/scripts/.gitkeep
 .DS_Store
+src/locales/.wuchale

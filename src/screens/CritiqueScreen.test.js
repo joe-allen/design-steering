@@ -1388,7 +1388,7 @@ describe('interface language', () => {
     for (const comment of comments) expect(screen.getByText(comment, { exact: false })).toBeTruthy();
     expect(disk.get('interfaceLanguage')).toBe('es');
     const options = vi.mocked(startRun).mock.calls[0][0];
-    expect(Object.keys(options).sort()).toEqual(['images', 'nodePath', 'pageUrl', 'runName', 'token', 'user']);
+    expect(Object.keys(options).sort()).toEqual(['images', 'links', 'nodePath', 'pageUrl', 'runName', 'token', 'user']);
     expect(Object.values(options)).not.toContain('es');
   });
 });

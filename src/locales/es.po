@@ -90,20 +90,18 @@ msgstr "Guardar"
 msgid "Logo credit: <0>@zalhanilll</0>"
 msgstr "Crédito del logotipo: <0>@zalhanilll</0>"
 
-#~ msgid "Could not load that language. The interface language was not changed."
-#~ msgstr "No se pudo cargar ese idioma. El idioma de la interfaz no cambió."
-
-#~ msgid "Language changed, but the selection could not be saved."
-#~ msgstr "El idioma cambió, pero no se pudo guardar la selección."
-
-#~ msgid "Interface language"
-#~ msgstr "Idioma de la interfaz"
-
-#: src/App.svelte
-msgid "Design<0/>Steering"
-msgstr ""
-
-#. 0: __APP_VERSION__
 #: src/screens/Settings.svelte
-msgid "v{0}"
-msgstr ""
+msgid "Could not load that language. The interface language was not changed."
+msgstr "No se pudo cargar ese idioma. El idioma de la interfaz no cambió."
+
+#: src/screens/Settings.svelte
+msgid "Language changed, but the selection could not be saved."
+msgstr "El idioma cambió, pero no se pudo guardar la selección."
+
+#: src/screens/Settings.svelte
+msgid "Interface language"
+msgstr "Idioma de la interfaz"
+
+#: src/screens/Settings.svelte
+msgid "Show comment link"
+msgstr "Mostrar el enlace del comentario"

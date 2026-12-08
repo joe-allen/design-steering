@@ -3,6 +3,10 @@ import { load } from '@tauri-apps/plugin-store';
 const FILE = 'settings.json';
 const PAGE_KEY = 'pageUrl';
 const LAYOUT_KEY = 'critiqueLayout';
+const LANGUAGE_KEY = 'interfaceLanguage';
+
+export const INTERFACE_LANGUAGES = Object.freeze(['en', 'es']);
+export const DEFAULT_LANGUAGE = 'en';
 
 export const DEFAULT_SETTINGS = Object.freeze({
   token: '',
@@ -61,6 +65,21 @@ function validateCritiqueLayout(layout) {
 export async function loadCritiqueLayout() {
   const store = await load(FILE, { autoSave: false });
   return validateCritiqueLayout((await store.get(LAYOUT_KEY)) ?? 'single');
+}
+
+/** A missing or unsupported stored language falls back to English. */
+export async function loadInterfaceLanguage() {
+  const store = await load(FILE, { autoSave: false });
+  const value = await store.get(LANGUAGE_KEY);
+  return INTERFACE_LANGUAGES.includes(value) ? value : DEFAULT_LANGUAGE;
+}
+
+// Writes only the language key so unsaved Settings edits are never persisted as a side effect.
+export async function saveInterfaceLanguage(language) {
+  if (!INTERFACE_LANGUAGES.includes(language)) throw new Error(`Unsupported interface language: ${language}`);
+  const store = await load(FILE, { autoSave: false });
+  await store.set(LANGUAGE_KEY, language);
+  await store.save();
 }
 
 export async function saveCritiqueLayout(layout) {

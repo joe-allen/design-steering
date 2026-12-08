@@ -60,7 +60,7 @@ A run SHALL NOT start while the token or page URL is empty. A missing token SHAL
 - **THEN** no run starts and a message next to the input says the Figma page URL is missing
 
 ### Requirement: Settings map to script options
-Each Settings value and each Critique form input SHALL correspond to exactly one existing script option: page URL and run name from the Critique form, and token, images toggle and author toggle from Settings.
+Each Settings value and each Critique form input SHALL correspond to exactly one existing script option: page URL and run name from the Critique form, and token, images toggle and author toggle from Settings. The interface language SHALL NOT be passed to the scripts.
 
 #### Scenario: Run name used as folder name
 - **GIVEN** the run name "checkout" is entered on the Critique screen
@@ -89,3 +89,27 @@ The Settings screen SHALL show the version of the running app in its footer, as 
 - **GIVEN** a user upgrades from 0.1.0 to 0.2.0 by installing the newer build
 - **WHEN** they open Settings
 - **THEN** the footer shows "v0.2.0"
+
+### Requirement: Interface language preference
+Settings SHALL offer a labeled, keyboard-accessible picker with English and Español. Selection SHALL immediately update app-authored Settings and navigation text, including accessible labels, and the document language without resetting the screen or unsaved edits.
+
+#### Scenario: Switch without saving the form
+- **GIVEN** Settings is open with an unsaved Node path
+- **WHEN** the user selects Español
+- **THEN** Settings and navigation use Spanish, the document language is `es`, and the Node path remains edited but unsaved
+- **AND** selecting English restores English text and the document language `en`
+
+#### Scenario: Restore offline
+- **WHEN** the user selects Español and relaunches offline
+- **THEN** the app restores Spanish navigation and Settings without requiring a network connection
+
+#### Scenario: Default language
+- **WHEN** there is no stored preference or the stored language is unsupported
+- **THEN** the app starts in English with the language picker usable
+
+### Requirement: Language selection preserves source content
+Changing the interface language SHALL NOT translate or rewrite critiques, comments, replies, project names or exported content.
+
+#### Scenario: Read a critique after switching
+- **WHEN** a user selects Español and reopens a critique containing comments in multiple languages
+- **THEN** the critique and each comment retain their original text

@@ -41,17 +41,17 @@ A run SHALL execute the fetch script and then the generate script on the folder 
 
 #### Scenario: Successful run
 - **GIVEN** a valid token is saved and a page URL is given for the run
-- **WHEN** the user clicks "Get comments" or "Pull from Figma"
+- **WHEN** the user clicks "Get critique" or "Pull from Figma"
 - **THEN** a run folder containing the comments JSON, the frame images and the generated markdown exists, and the app shows its rendered markdown
 
 #### Scenario: Fetch fails
 - **WHEN** the fetch script exits with an error (for example Figma returns 403)
-- **THEN** the generate script is not run, no new entry appears in History, and the app shows the script's error message
+- **THEN** the generate script is not run, no new entry appears in the Critiques list, and the app shows the script's error message
 
 #### Scenario: Generate fails
 - **GIVEN** the fetch script succeeded but the generate script exits with an error
 - **WHEN** the run ends
-- **THEN** the app shows the error and the run does not appear in History
+- **THEN** the app shows the error and the run does not appear in the Critiques list
 
 #### Scenario: Partial candidate is not a completed run
 - **WHEN** a desktop fetch has confirmed threads and an incomplete layer scan
@@ -81,6 +81,18 @@ During desktop pin matching, the runner SHALL attempt bounded recovery from pers
 - **WHEN** a standalone fetch without desktop partial handling encounters an unrecoverable layer-read error
 - **THEN** it exits unsuccessfully without publishing a partial run or prompting on stdin
 
+### Requirement: Fetch time depends on the selected page
+Because Figma's comments feed covers the whole file, the fetch SHALL narrow pinned comments to those whose layers are on the selected page before scanning that page's layers, so comments and layers on other pages do not add layer reads. If narrowing fails for any reason, the fetch SHALL scan the whole page and produce the same result.
+
+#### Scenario: Pins on other pages
+- **GIVEN** the file has pinned comments on several pages and only some on the selected page
+- **WHEN** the fetch runs
+- **THEN** the selected page's layers are not read in search of pins on other pages, and the output holds only the selected page's threads and replies
+
+#### Scenario: Narrowing is unavailable
+- **WHEN** the narrowing request fails or is rejected
+- **THEN** the fetch logs that it is scanning the whole page and produces the same output as a narrowed fetch
+
 ### Requirement: Progress and single run
 While a run is in progress the app SHALL show the scripts' output as it arrives and SHALL NOT allow a second run to start.
 
@@ -90,7 +102,7 @@ While a run is in progress the app SHALL show the scripts' output as it arrives 
 
 #### Scenario: Button disabled during run
 - **WHEN** a run is in progress
-- **THEN** the Comments screen shows a loading indicator and the current step in place of the page input form and the toolbar, so "Get comments", "Pull from Figma" and "New page" are unavailable until the run finishes or fails
+- **THEN** the Critique screen shows a loading indicator and the current step in place of the page input form and the toolbar, so "Get critique", "Pull from Figma" and "New page" are unavailable until the run finishes or fails
 
 ### Requirement: Token passed privately
 The app SHALL give the token to the scripts through the process environment and SHALL NOT place it on the command line.
@@ -167,7 +179,7 @@ The fetch script SHALL write `source.json` in each run folder when the fetch suc
 
 #### Scenario: Record cannot be written
 - **WHEN** the record cannot be written after the comments are fetched
-- **THEN** the run fails with an error message and does not appear in History
+- **THEN** the run fails with an error message and does not appear in the Critiques list
 
 #### Scenario: Source and snapshot do not agree
 - **WHEN** a batch is requested for a run with a missing, invalid, or inconsistent source record
@@ -204,7 +216,7 @@ Deleting a run SHALL remove its whole folder from the app's data folder, includi
 - **THEN** nothing is deleted and an error is returned
 
 #### Scenario: Incomplete runs are included
-- **GIVEN** a run folder left by a failed run, which History does not list
+- **GIVEN** a run folder left by a failed run, which the Critiques list does not show
 - **WHEN** all runs are deleted
 - **THEN** that folder is deleted too
 
@@ -226,7 +238,7 @@ The app SHALL persist queued actions and delivery results in the corresponding r
 
 #### Scenario: Reopen a run after relaunch
 - **GIVEN** an action has been queued or delivered
-- **WHEN** the app is closed, reopened, and that run is selected from History
+- **WHEN** the app is closed, reopened, and that run is selected from the Critiques list
 - **THEN** its outbox retains the action and status and is not merged into any other run
 
 #### Scenario: Run removed

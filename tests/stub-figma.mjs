@@ -115,10 +115,20 @@ globalThis.fetch = async (input) => {
   if (!endpoint) {
     if (key === 'PAGEFAIL')
       return new Response('page unavailable', { status: 500, headers: { 'retry-after': '0.001' } });
+    if (key === 'OTHERPAGE' && url.searchParams.has('ids')) {
+      const ids = url.searchParams.get('ids').split(',');
+      const prune = ({ children, ...node }) => {
+        if (ids.includes(node.id)) return { ...node, children };
+        const kept = (children ?? []).map(prune).filter(Boolean);
+        return kept.length ? { ...node, children: kept } : null;
+      };
+      return json({ document: { id: '0:0', children: currentPages.map(prune).filter(Boolean) } });
+    }
     if (url.search !== '?depth=1') return new Response('file outline or pin lookup too large', { status: 500 });
     return json({ document: { id: '0:0', children: currentPages.map((page) => truncate(page, 0)) } });
   }
   if (endpoint === 'nodes') {
+    if (key === 'OTHERPAGE' && !url.searchParams.get('ids').includes('1:1')) console.error('stub: subtree read');
     const ids = url.searchParams.get('ids').split(',');
     const depth = Number(url.searchParams.get('depth'));
     if (!depth || depth > 3) return new Response('subtree too large', { status: 500 });
@@ -149,6 +159,7 @@ globalThis.fetch = async (input) => {
       return new Response('comments unavailable', { status: 500, headers: { 'retry-after': '0.001' } });
     }
     if (key === 'ORDER') return json({ comments: orderComments });
+    if (key === 'OTHERPAGE') return json({ comments: [pin('c1', 1, '2:2'), pin('c2', 2, '5:3')] });
     return json({
       comments:
         key === 'EMPTY_PARTIAL'

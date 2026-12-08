@@ -28,7 +28,7 @@
 ## 6. Integration
 
 - [x] 6.1 Run `npm run test:all` and verify it passes
-- [ ] 6.2 In `npm run tauri dev`, check each sidebar scenario by hand: recent items with more than four runs and projects, heading links, both [+] buttons, opening items, the active highlight, long labels, removing a displayed run, a run in progress, and a pending partial export. Verify each matches the specs
+- [x] 6.2 In `npm run tauri dev`, check each sidebar scenario by hand: recent items with more than four runs and projects, heading links, both [+] buttons, opening items, the active highlight, long labels, removing a displayed run, a run in progress, and a pending partial export. Verify each matches the specs
 
 ## Workflow follow-up
 

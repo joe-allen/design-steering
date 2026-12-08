@@ -1,7 +1,6 @@
 <script>
   import { open } from '@tauri-apps/plugin-dialog';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { wireUp, release } from 'button-sounds';
 
   import {
     lintDesign,
@@ -32,41 +31,7 @@
   import { openRun, pullLinkedPage, refreshNavigation, session } from '../lib/session.svelte.js';
   import LinkPages from './LinkPages.svelte';
 
-  // Grab a reference to the element you want to add sounds to:
-  function buttonSound(button) {
-    wireUp(
-      button,
-      'hi75-soft',
-      // Optionally provide custom parameters:
-      {
-        volume: 0.2,
-        pitchVariation: 0.2,
-        lofi: true,
-        lofiOptions: {
-          bits: 4,
-          downsample: 0.925,
-        },
-      },
-    );
-  }
-
-  function linkSound() {
-    release('hi75-soft', {
-      volume: 0.2,
-      pitchVariation: 0.2,
-      lofi: true,
-      lofiOptions: {
-        bits: 4,
-        downsample: 0.925,
-      },
-    });
-  }
-
-  import { ButtonGroup, Button, DropdownMenu } from '$lib/components';
-  import { MoreHorizontal, ArrowDownToLine } from '$lib/icons';
-
   let { path, onmoved, onremoved } = $props();
-  let label = $state('markdown');
 
   let project = $state(null);
   let info = $state(null);
@@ -292,30 +257,6 @@
 
   <div class="e-project__title-action">
     <div>
-      <ButtonGroup.Root>
-        <Button {@attach buttonSound}><span class="sr-only">Download</span><ArrowDownToLine color="#fff" /></Button>
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger>
-            {#snippet child({ props })}
-              <Button
-                {@attach buttonSound}
-                {...props}
-                class="pointer-events-auto"
-                size="icon"
-                aria-label="More Options"
-              >
-                <MoreHorizontal />
-              </Button>
-            {/snippet}
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Content align="end" class="w-1/4 min-w-32">
-            <DropdownMenu.RadioGroup bind:value={label}>
-              <DropdownMenu.RadioItem onclick={linkSound} value="markdown">Markdown</DropdownMenu.RadioItem>
-              <DropdownMenu.RadioItem onclick={linkSound} value="pdf">PDF</DropdownMenu.RadioItem>
-            </DropdownMenu.RadioGroup>
-          </DropdownMenu.Content>
-        </DropdownMenu.Root>
-      </ButtonGroup.Root>
       <h1>{name}</h1>
       <p class="path text-muted">{path}</p>
     </div>

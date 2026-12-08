@@ -218,6 +218,60 @@ function index(node, frame, depthLeft, path = []) {
 }
 remaining.delete(file.document.id);
 for (const p of pages) remaining.delete(p.id);
+
+// The walk below can only stop early once every pinned node is found, so pins on other
+// pages (or on deleted layers) would force it to read the whole selected page. GET /files
+// with ids returns just the ancestor paths, which tells us which pins sit on this page.
+// Any failure here keeps the full set and falls back to the exhaustive walk.
+//
+// Notes for future maintainers:
+// - Why: the comments API is file-wide. On the PG-E file (347 pinned threads, 32 pages) a page with
+//   3 comments took ~128s (69 /nodes requests) because ~190 pin targets are mostly on other pages.
+//   With this pre-filter it takes ~6s and writes identical output.
+// - This deliberately bypasses figma(): it has no 429/5xx retry and does not count toward
+//   RECOVERY_REQUEST_BUDGET. Any failure (including a rate limit) just falls back to the slow walk.
+//   403/404 are not special-cased here; they surface from the earlier figma() calls.
+// - The response contains the full subtree of every requested id (geometry=none keeps it smaller,
+//   but it was ~17MB for 190 ids), so very large files may be slow or fail; the fallback covers that.
+// - ids go in the query string, so they are batched (PIN_BATCH) to keep the URL short.
+// - The tests/stub-figma.mjs default answers this request with a 500 ("pin lookup too large"), so most
+//   tests exercise the fallback. Only the OTHERPAGE stub key covers the fast path.
+async function pinsOnPage(ids) {
+  const onPage = new Set();
+  const PIN_BATCH = 200;
+  for (let i = 0; i < ids.length; i += PIN_BATCH) {
+    const query = ids
+      .slice(i, i + PIN_BATCH)
+      .map(encodeURIComponent)
+      .join(',');
+    const res = await fetch(`${API}/files/${fileKey}?ids=${query}&geometry=none`, {
+      headers: { 'X-Figma-Token': token },
+    });
+    if (!res.ok) {
+      await res.body?.cancel();
+      throw new Error(`status ${res.status}`);
+    }
+    const { document } = await res.json();
+    const stack = [...(document.children?.find((p) => p.id === page.id)?.children ?? [])];
+    while (stack.length) {
+      const node = stack.pop();
+      if (remaining.has(node.id)) onPage.add(node.id);
+      if (node.children) stack.push(...node.children);
+    }
+  }
+  return onPage;
+}
+// Pins that are not on the selected page (or whose layer was deleted) are dropped from `remaining`
+// so the pending-walk loop below can stop once the page's own pins are found.
+if (remaining.size) {
+  try {
+    const onPage = await pinsOnPage([...remaining]);
+    for (const id of remaining) if (!onPage.has(id)) remaining.delete(id);
+  } catch (error) {
+    console.error(`Could not narrow pins to this page (${error.message}); scanning the whole page.`);
+  }
+}
+
 for (const top of page.children ?? []) {
   index(top, { id: top.id, name: top.name, box: top.absoluteBoundingBox }, 0);
 }

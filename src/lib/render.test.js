@@ -52,11 +52,11 @@ describe('renderCritique', () => {
       ),
     );
     const layout = [...content.children].map((el) =>
-      el.className === 'screen' ? `screen(${[...el.children].map((child) => child.tagName).join('+')})` : el.tagName,
+      el.className === 'frame' ? `frame(${[...el.children].map((child) => child.tagName).join('+')})` : el.tagName,
     );
-    expect(layout).toEqual(['H1', 'screen(P+UL)', 'P', 'H2', 'UL']);
-    expect(content.querySelector('.screen img').alt).toBe('Frame 1');
-    expect(content.querySelector('.screen li').textContent).toContain('First');
+    expect(layout).toEqual(['H1', 'frame(P+UL)', 'P', 'H2', 'UL']);
+    expect(content.querySelector('.frame img').alt).toBe('Frame 1');
+    expect(content.querySelector('.frame li').textContent).toContain('First');
   });
 
   test('script tags and event handlers are removed', () => {

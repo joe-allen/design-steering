@@ -1,0 +1,109 @@
+msgid ""
+msgstr ""
+"Source-Language: en\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3\n"
+"X-Plurals-Order: one, many, other\n"
+
+#: src/App.svelte
+#: src/App.svelte
+msgid "Projects"
+msgstr "Proyectos"
+
+#: src/App.svelte
+msgid "New project"
+msgstr "Nuevo proyecto"
+
+#: src/App.svelte
+#: src/App.svelte
+msgid "Critiques"
+msgstr "Críticas"
+
+#: src/App.svelte
+msgid "New critique"
+msgstr "Nueva crítica"
+
+#: src/App.svelte
+#: src/screens/Settings.svelte
+msgid "Settings"
+msgstr "Configuración"
+
+#. 0: error
+#: src/screens/Settings.svelte
+msgid "Could not read settings: {0}"
+msgstr "No se pudo leer la configuración: {0}"
+
+#: src/screens/Settings.svelte
+msgid "Settings saved."
+msgstr "Configuración guardada."
+
+#. 0: error
+#: src/screens/Settings.svelte
+msgid "Could not save settings: {0}"
+msgstr "No se pudo guardar la configuración: {0}"
+
+#: src/screens/Settings.svelte
+msgid "Token cleared. Save to remove it from the settings file."
+msgstr "Token borrado. Guarda para eliminarlo del archivo de configuración."
+
+#. 0: version; 1: path
+#: src/screens/Settings.svelte
+msgid "Found Node {0} at {1}"
+msgstr "Se encontró Node {0} en {1}"
+
+#: src/screens/Settings.svelte
+msgid "Clear token"
+msgstr "Borrar token"
+
+#: src/screens/Settings.svelte
+msgid "Figma Personal Access Token"
+msgstr "Token de acceso personal de Figma"
+
+#: src/screens/Settings.svelte
+msgid "Include frame images"
+msgstr "Incluir imágenes de los marcos"
+
+#: src/screens/Settings.svelte
+msgid "Show comment author"
+msgstr "Mostrar el autor del comentario"
+
+#: src/screens/Settings.svelte
+msgid "Detected automatically when empty"
+msgstr "Se detecta automáticamente si está vacío"
+
+#: src/screens/Settings.svelte
+msgid "Detect"
+msgstr "Detectar"
+
+#: src/screens/Settings.svelte
+msgid "Node path (optional)"
+msgstr "Ruta de Node (opcional)"
+
+#: src/screens/Settings.svelte
+msgid "Save"
+msgstr "Guardar"
+
+#: src/screens/Settings.svelte
+msgid "Logo credit: <0>@zalhanilll</0>"
+msgstr "Crédito del logotipo: <0>@zalhanilll</0>"
+
+#~ msgid "Could not load that language. The interface language was not changed."
+#~ msgstr "No se pudo cargar ese idioma. El idioma de la interfaz no cambió."
+
+#~ msgid "Language changed, but the selection could not be saved."
+#~ msgstr "El idioma cambió, pero no se pudo guardar la selección."
+
+#~ msgid "Interface language"
+#~ msgstr "Idioma de la interfaz"
+
+#: src/App.svelte
+msgid "Design<0/>Steering"
+msgstr ""
+
+#. 0: __APP_VERSION__
+#: src/screens/Settings.svelte
+msgid "v{0}"
+msgstr ""

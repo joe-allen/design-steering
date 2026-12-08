@@ -8,6 +8,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   token: '',
   images: true,
   user: false,
+  links: true,
   nodePath: '',
 });
 

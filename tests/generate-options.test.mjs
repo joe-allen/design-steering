@@ -75,6 +75,20 @@ test('new snapshots render one linked checkbox per thread with nested replies', 
   assert.equal((md.match(/^\s*- \[[ x]\]/gm) ?? []).length, 2);
 });
 
+test('--links=false writes plain pin numbers instead of comment links', () => {
+  const dir = makeRun(tempDir(), 'home-design-critique');
+  const link = 'https://www.figma.com/file/KEY?node-id=2%3A2#c1';
+  writeFileSync(
+    join(dir, 'home-figma-comments.json'),
+    JSON.stringify([{ ...comment('Addressed'), id: 'c1', parent_id: null, link }]),
+  );
+  const result = run(script, [dir, '--links=false']);
+  assert.equal(result.status, 0, result.stderr);
+  const md = readFileSync(join(dir, 'home-design-critique.md'), 'utf8');
+  assert.match(md, /^- \[ \] \*\*1\*\*: Addressed$/m);
+  assert.ok(!md.includes(link));
+});
+
 test('--out: finds the newest run folder in the given folder', () => {
   const out = tempDir();
   makeRun(out, 'old-design-critique', { message: 'old comment', ageSeconds: 60 });

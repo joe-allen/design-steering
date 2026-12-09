@@ -1,7 +1,10 @@
 <script>
   import { open } from '@tauri-apps/plugin-dialog';
   import { openUrl } from '@tauri-apps/plugin-opener';
+  import { wireUp, release } from 'button-sounds';
   import Critique from '../components/Critique.svelte';
+  import { ButtonGroup, Button, DropdownMenu } from '$lib/components';
+  import { MoreHorizontal, ArrowDownToLine } from '$lib/icons';
   import LoadingLogo from '../components/LoadingLogo.svelte';
   import { copyRun } from '../lib/api.js';
   import { modal } from '../lib/modal.js';
@@ -46,6 +49,43 @@
       session.notice = null;
       session.error = `Could not save the run: ${error}`;
     }
+  }
+
+  let download_label = $state('md');
+
+  function downloadDocument(format = download_label) {
+    if (format === 'pdf') window.print();
+    if (format === 'md') download();
+  }
+
+  // Grab a reference to the element you want to add sounds to:
+  function buttonSound(button) {
+    wireUp(
+      button,
+      'hi75-soft',
+      // Optionally provide custom parameters:
+      {
+        volume: 0.2,
+        pitchVariation: 0.2,
+        lofi: true,
+        lofiOptions: {
+          bits: 4,
+          downsample: 0.925,
+        },
+      },
+    );
+  }
+
+  function linkSound() {
+    release('hi75-soft', {
+      volume: 0.2,
+      pitchVariation: 0.2,
+      lofi: true,
+      lofiOptions: {
+        bits: 4,
+        downsample: 0.925,
+      },
+    });
   }
 
   const showForm = $derived(!session.run || session.newPage);
@@ -216,7 +256,53 @@
             >
               New page
             </button>
-            <button type="button" class="action" onclick={download}> Download markdown </button>
+            <div class="download">
+              <ButtonGroup.Root>
+                <Button
+                  {@attach buttonSound}
+                  onclick={() => downloadDocument()}
+                  aria-label={download_label === 'pdf' ? 'Download PDF' : 'Download markdown'}
+                >
+                  <ArrowDownToLine color="#fff" />
+                  {download_label.toUpperCase()}
+                </Button>
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {@attach buttonSound}
+                        {...props}
+                        class="pointer-events-auto"
+                        size="icon"
+                        aria-label="More Options"
+                      >
+                        <MoreHorizontal />
+                      </Button>
+                    {/snippet}
+                  </DropdownMenu.Trigger>
+                  <DropdownMenu.Content align="end" class="w-1/4 min-w-32">
+                    <DropdownMenu.RadioGroup bind:value={download_label}>
+                      <DropdownMenu.RadioItem
+                        onSelect={() => downloadDocument('md')}
+                        closeOnSelect
+                        onclick={linkSound}
+                        value="md"
+                      >
+                        MD
+                      </DropdownMenu.RadioItem>
+                      <DropdownMenu.RadioItem
+                        onSelect={() => downloadDocument('pdf')}
+                        closeOnSelect
+                        onclick={linkSound}
+                        value="pdf"
+                      >
+                        PDF
+                      </DropdownMenu.RadioItem>
+                    </DropdownMenu.RadioGroup>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Root>
+              </ButtonGroup.Root>
+            </div>
           </div>
           <div class="toolbar__end">
             <button
@@ -466,6 +552,16 @@
 </section>
 
 <style>
+  .download {
+    display: flex;
+  }
+
+  /* It sits inside the screen's real scroller. As a scroll container of its own it would never
+     scroll but would still capture the sticky comment lists, so they would scroll away. */
+  .critique-container {
+    overflow: visible;
+  }
+
   /* Auto margins center a fit-content box in both axes; a translate would not flip in RTL. */
   .center {
     position: absolute;

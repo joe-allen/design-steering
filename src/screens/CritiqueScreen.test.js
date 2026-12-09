@@ -434,6 +434,26 @@ describe('image viewer', () => {
 });
 
 describe('toolbar and New page', () => {
+  test('the download menu exports in the chosen format, and the button repeats it', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+    session.run = RUN;
+    render(CritiqueScreen);
+
+    await userEvent.click(button('Download markdown'));
+    expect(open).toHaveBeenCalledOnce();
+    expect(print).not.toHaveBeenCalled();
+
+    screen.getByRole('button', { name: 'More Options' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await screen.findByText('PDF'));
+    expect(print).toHaveBeenCalledOnce();
+    expect(open).toHaveBeenCalledOnce();
+
+    await fireEvent.click(button('Download PDF'));
+    expect(print).toHaveBeenCalledTimes(2);
+    print.mockRestore();
+  });
+
   test("Pull from Figma fetches the displayed run's own page", async () => {
     session.run = RUN;
     session.draft.pageUrl = PAGE_B;
@@ -655,6 +675,20 @@ describe('download', () => {
   }
 
   describe('thread actions and push review', () => {
+    test('a critique generated without comment links still gets thread controls', async () => {
+      const markdown = [
+        '# Design critique',
+        '![Frame 1](./screens/1-home.png)',
+        '- [ ] **1**: First thread (ada)\n  - A posted reply (grace) [Resolved]\n- [x] **2**: Second thread (grace)',
+      ].join('\n\n');
+      await actionsForRun([], { run: { ...RUN, markdown } });
+      render(CritiqueScreen);
+
+      expect(screen.getByRole('checkbox', { name: 'Mark pin 1 done' })).toBeTruthy();
+      expect(screen.getByRole('checkbox', { name: 'Mark pin 2 done' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: '1' }).classList.contains('plain')).toBe(true);
+    });
+
     test('opens locked and preserves frame, author, reply, and resolved presentation in both layouts', async () => {
       const markdown = [
         '# Design critique',
@@ -673,7 +707,7 @@ describe('download', () => {
       expectLocked();
       expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();
       expect(screen.getByRole('checkbox', { name: 'Mark pin 1 done' }).disabled).toBe(true);
-      expect(screen.getByAltText('Frame 1').closest('.screen')).toBeTruthy();
+      expect(screen.getByAltText('Frame 1').closest('.frame')).toBeTruthy();
       expect(screen.getByText('First thread').parentElement.textContent).toContain('(ada)');
       expect(screen.getByRole('link', { name: '1' }).getAttribute('href')).toBe(threadInfo.threads[0].link);
       expect(screen.getByText('A posted reply').parentElement.textContent).toContain('(grace) [Resolved]');
@@ -682,7 +716,7 @@ describe('download', () => {
       expect(screen.getAllByRole('button', { name: 'Reply' })).toHaveLength(2);
       await userEvent.click(button('Two-column layout'));
       expect(screen.getByAltText('Frame 1').closest('.critique').classList.contains('grid')).toBe(true);
-      expect(screen.getByText('A posted reply').closest('.screen')).toBeTruthy();
+      expect(screen.getByText('A posted reply').closest('.frame')).toBeTruthy();
       expect(pushRun).not.toHaveBeenCalled();
     });
 
@@ -748,7 +782,7 @@ describe('download', () => {
 
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(button('Two-column layout'));
-      expect(screen.getByAltText('Frame 1').closest('.screen').contains(row)).toBe(true);
+      expect(screen.getByAltText('Frame 1').closest('.frame').contains(row)).toBe(true);
       await userEvent.click(within(row).getByRole('button', { name: 'Reply' }));
       await userEvent.type(within(row).getByLabelText('Reply to pin 1'), 'A local reply');
       await waitFor(() => expect(queueReply).toHaveBeenCalledWith(RUN.id, 0, 'root-1', 'A local reply'));
@@ -789,7 +823,7 @@ describe('download', () => {
       await actionsForRun([], { run: { ...RUN, markdown }, info });
       render(CritiqueScreen);
 
-      const wrongFrame = screen.getByAltText('Frame 1').closest('.screen');
+      const wrongFrame = screen.getByAltText('Frame 1').closest('.frame');
       expect(wrongFrame.querySelector('input').disabled).toBe(true);
       expect(screen.getByText(/Some snapshot threads do not match/)).toBeTruthy();
       const row = [...document.querySelectorAll('li.thread')][0];
@@ -799,6 +833,42 @@ describe('download', () => {
       await userEvent.click(within(row).getByRole('checkbox', { name: 'Mark pin 1 done' }));
       await waitFor(() => expect(queueDone).toHaveBeenCalledWith(RUN.id, 0, 'root-1'));
       expect(pushRun).not.toHaveBeenCalled();
+    });
+
+    test('places a thread by its exported image, not by the frame numbers', async () => {
+      const info = structuredClone(threadInfo);
+      info.threads = [{ ...info.threads[0], replies: [], image: 'frame-a.png' }];
+      const markdown = [
+        '# Design critique',
+        '',
+        '![Frame A](./screens/frame-a.png)',
+        '',
+        '- [ ] **[1](https://www.figma.com/file/A?node-id=1-1#root-1)**: First thread',
+      ].join('\n');
+      await actionsForRun([], { run: { ...RUN, markdown }, info });
+      render(CritiqueScreen);
+
+      const frame = screen.getByAltText('Frame A').closest('.frame');
+      expect(frame.querySelector('li.thread')).toBeTruthy();
+      expect(screen.queryByText(/Some snapshot threads do not match/)).toBeNull();
+    });
+
+    test('does not place a thread beneath another frame image even when the numbers agree', async () => {
+      const info = structuredClone(threadInfo);
+      info.threads = [{ ...info.threads[0], replies: [], image: '2-other.png' }];
+      const markdown = [
+        '# Design critique',
+        '',
+        '![Frame 1](./screens/1-home.png)',
+        '',
+        '- [ ] **[1](https://www.figma.com/file/A?node-id=1-1#root-1)**: First thread',
+      ].join('\n');
+      await actionsForRun([], { run: { ...RUN, markdown }, info });
+      render(CritiqueScreen);
+
+      const frame = screen.getByAltText('Frame 1').closest('.frame');
+      expect(frame.querySelector('li.thread')).toBeNull();
+      expect(screen.getByText(/Some snapshot threads do not match/)).toBeTruthy();
     });
 
     test('does not associate indistinguishable Markdown rows with either root', async () => {
@@ -1318,7 +1388,7 @@ describe('interface language', () => {
     for (const comment of comments) expect(screen.getByText(comment, { exact: false })).toBeTruthy();
     expect(disk.get('interfaceLanguage')).toBe('es');
     const options = vi.mocked(startRun).mock.calls[0][0];
-    expect(Object.keys(options).sort()).toEqual(['images', 'nodePath', 'pageUrl', 'runName', 'token', 'user']);
+    expect(Object.keys(options).sort()).toEqual(['images', 'links', 'nodePath', 'pageUrl', 'runName', 'token', 'user']);
     expect(Object.values(options)).not.toContain('es');
   });
 });

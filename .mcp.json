@@ -3,6 +3,11 @@
     "svelte-mcp-server-48ddbcdf": {
       "url": "https://mcp.svelte.dev/mcp",
       "type": "http"
+    },
+    "svelte": {
+      "type": "http",
+      "url": "https://mcp.svelte.dev/mcp",
+      "tools": ["*"]
     }
   }
 }

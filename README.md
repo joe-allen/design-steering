@@ -42,6 +42,7 @@ The app runs these same two scripts for you and uses a separate internal worker 
    | Figma Personal Access Token | A token with `file_content:read` and `file_comments:read`; pushing also needs `file_comments:write` (see Requirements below) |
    | Include frame images        | On by default. Off skips the PNGs, and every comment is listed under "General comments"                                      |
    | Show comment author         | Off by default. On adds each comment's author in parentheses                                                                 |
+   | Show comment link           | On by default. Off writes plain pin numbers in the `.md` instead of links to each Figma comment                              |
    | Node path                   | Optional. Leave empty to find Node automatically; set it to force a specific `node` executable                               |
 
    Click **Save**. The token is stored as plain text in the app's settings file. **Clear token**, followed by **Save**, removes it.
@@ -147,17 +148,18 @@ npm run generate   # only build the markdown inside the most recently fetched ru
 
 Pass options after `--`:
 
-| Command                            | Option                 | Effect                                                                        |
-| ---------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
-| `npm run fetch -- "<page url>"`    | page URL               | Use this page instead of `FIGMA_PAGE_URL`                                     |
-| `npm run fetch -- --token=<PAT>`   | `--token=`             | Use this token instead of `FIGMA_TOKEN`                                       |
-| `npm run fetch -- --images=false`  | `--images=true\|false` | Skip exporting frame PNGs (default `true`)                                    |
-| `npm run fetch -- --name=<name>`   | `--name=`              | Use `<name>-design-critique/` instead of the page name                        |
-| `npm run fetch -- --out=<dir>`     | `--out=`               | Create the run folder inside `<dir>` instead of next to the scripts           |
-| `npm run fetch -- --print-run-dir` | `--print-run-dir`      | Print the absolute run folder path as the last line of output                 |
-| `npm run generate -- --user=true`  | `--user=true\|false`   | Append "(user)" to each comment (default `false`)                             |
-| `npm run generate -- <folder>`     | run folder or JSON     | Build from this run folder (or comments JSON) instead of the most recent one  |
-| `npm run generate -- --out=<dir>`  | `--out=`               | Look for the most recent run folder in `<dir>` instead of next to the scripts |
+| Command                             | Option                 | Effect                                                                        |
+| ----------------------------------- | ---------------------- | ----------------------------------------------------------------------------- |
+| `npm run fetch -- "<page url>"`     | page URL               | Use this page instead of `FIGMA_PAGE_URL`                                     |
+| `npm run fetch -- --token=<PAT>`    | `--token=`             | Use this token instead of `FIGMA_TOKEN`                                       |
+| `npm run fetch -- --images=false`   | `--images=true\|false` | Skip exporting frame PNGs (default `true`)                                    |
+| `npm run fetch -- --name=<name>`    | `--name=`              | Use `<name>-design-critique/` instead of the page name                        |
+| `npm run fetch -- --out=<dir>`      | `--out=`               | Create the run folder inside `<dir>` instead of next to the scripts           |
+| `npm run fetch -- --print-run-dir`  | `--print-run-dir`      | Print the absolute run folder path as the last line of output                 |
+| `npm run generate -- --user=true`   | `--user=true\|false`   | Append "(user)" to each comment (default `false`)                             |
+| `npm run generate -- --links=false` | `--links=true\|false`  | Link each pin number to its Figma comment (default `true`)                    |
+| `npm run generate -- <folder>`      | run folder or JSON     | Build from this run folder (or comments JSON) instead of the most recent one  |
+| `npm run generate -- --out=<dir>`   | `--out=`               | Look for the most recent run folder in `<dir>` instead of next to the scripts |
 
 `npm run critique` does not forward options. Run `fetch` and `generate` separately to use them.
 
@@ -170,7 +172,7 @@ Each `fetch` creates a run folder next to the scripts, named after the Figma pag
   - `source.json`: the page URL and run name used (never the token), plus `title`, the critique's heading. The title is the run name exactly as given with `--name` (or in the app), otherwise the Figma page name. Folders without a title get the heading "Design critique".
   - `screens/<n>-<slug>.png`: one image per commented frame, exported at 2x. Each comment thread is marked with a blue circle containing its pin number, centred on the comment's position. These are the images the Markdown links to.
   - `screens/clean/<n>-<slug>.png` and `screens/pins.json`: the same frames without circles, and each circle's position and size in image pixels. The desktop app uses them to draw the circles over the clean image. They are not included when the app downloads a run.
-  - `<run folder name>.md`: the critique, added by `generate`. Each thread in a new snapshot has one checklist item, with the pin number linked to the root comment and replies nested below it. A check-mark reaction on the root checks the item; Figma's separate `[Resolved]` label is preserved. Running `generate` again (for example with `--user=true`) overwrites it.
+  - `<run folder name>.md`: the critique, added by `generate`. Each thread in a new snapshot has one checklist item, with the pin number linked to the root comment (plain with `--links=false`) and replies nested below it. A check-mark reaction on the root checks the item; Figma's separate `[Resolved]` label is preserved. Running `generate` again (for example with `--user=true`) overwrites it.
 
 ## How it works and limits
 

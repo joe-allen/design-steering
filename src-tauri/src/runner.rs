@@ -24,6 +24,7 @@ pub struct RunSettings {
     pub run_name: String,
     pub images: bool,
     pub user: bool,
+    pub links: bool,
     pub node_path: String,
 }
 
@@ -35,6 +36,7 @@ impl Default for RunSettings {
             run_name: String::new(),
             images: true,
             user: false,
+            links: true,
             node_path: String::new(),
         }
     }
@@ -97,6 +99,7 @@ pub struct StagedCandidate {
     plan: RunPlan,
     summary: PartialSummary,
     user: bool,
+    links: bool,
 }
 
 pub struct PendingRun<'a> {
@@ -148,6 +151,7 @@ impl StagedCandidate {
             &self.staged_run_dir,
             &self.staged_id,
             self.user,
+            self.links,
             emit,
         );
         match (result, cleanup_stage(&self.stage_root)) {
@@ -368,6 +372,7 @@ fn publish_and_generate(
     staged_run_dir: &Path,
     staged_id: &str,
     user: bool,
+    links: bool,
     emit: &(dyn Fn(RunEvent) + Send + Sync),
 ) -> Result<String, String> {
     let base = runs::parse_run_folder(staged_id)
@@ -406,6 +411,7 @@ fn publish_and_generate(
             plan.scripts_dir.join(GENERATE_SCRIPT).display().to_string(),
             run_dir.display().to_string(),
             format!("--user={user}"),
+            format!("--links={links}"),
         ];
         run_script(&plan.node, &generate_args, None, "", emit)?;
         Ok(id.clone())
@@ -507,6 +513,7 @@ pub fn execute_run(
             },
             summary,
             user: settings.user,
+            links: settings.links,
         })));
     }
     let id = match publish_and_generate(
@@ -515,6 +522,7 @@ pub fn execute_run(
         &staged_run_dir,
         &staged_id,
         settings.user,
+        settings.links,
         emit,
     ) {
         Ok(id) => id,
@@ -1074,7 +1082,7 @@ console.log('Wrote it');
         assert!(argv.contains("--print-run-dir") && argv.contains("--images=true"));
         assert!(argv.contains("--desktop-partial"));
         let md = fs::read_to_string(run_dir.join("stub-design-critique.md")).unwrap();
-        assert!(md.contains("--user=false"));
+        assert!(md.contains("--user=false") && md.contains("--links=true"));
 
         let events = events.into_inner().unwrap();
         let text = serde_json::to_string(&events).unwrap();
@@ -1171,6 +1179,7 @@ console.log('Wrote it');
                 unexamined: vec![],
             },
             user: false,
+            links: true,
         };
         let mut state = Some(PendingRun::new(candidate, guard));
 

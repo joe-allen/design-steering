@@ -75,6 +75,18 @@ test('a frame link exports deeply nested pins and replies when file-wide lookups
   );
 });
 
+test('pins on other pages do not force a scan of the whole selected page', () => {
+  const out = tempDir();
+  const result = runFetch(script, [`--out=${out}`], 'https://www.figma.com/design/OTHERPAGE/file?node-id=1-1');
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stderr, /subtree read/);
+  const rows = JSON.parse(readFileSync(join(out, 'checkout-design-critique', 'checkout-figma-comments.json'), 'utf8'));
+  assert.deepEqual(
+    rows.map(({ id, screen }) => [id, screen]),
+    [['c1', '1. Frame A']],
+  );
+});
+
 test('a persistent Figma server error fails the fetch without writing a partial run', () => {
   const out = tempDir();
   const result = runFetch(script, [`--out=${out}`], 'https://www.figma.com/design/DOWN/file?node-id=1-1');

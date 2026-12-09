@@ -101,3 +101,7 @@ msgstr "El idioma cambió, pero no se pudo guardar la selección."
 #: src/screens/Settings.svelte
 msgid "Interface language"
 msgstr "Idioma de la interfaz"
+
+#: src/screens/Settings.svelte
+msgid "Show comment link"
+msgstr "Mostrar el enlace del comentario"

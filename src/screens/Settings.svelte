@@ -104,6 +104,11 @@
           <input type="checkbox" role="switch" bind:checked={settings.user} />
         </label>
 
+        <label class="toggle">
+          <span>Show comment link</span>
+          <input type="checkbox" role="switch" bind:checked={settings.links} />
+        </label>
+
         <label>
           <span>Node path (optional)</span>
           <span class="row">

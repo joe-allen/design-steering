@@ -4,6 +4,7 @@
  * Run (from this folder):
  *   node _2-generate-design-critique.mjs                    # most recently fetched run folder (<page-name>-design-critique), omits the user
  *   node _2-generate-design-critique.mjs --user=true        # appends "(user)" to each comment
+ *   node _2-generate-design-critique.mjs --links=false      # plain pin numbers instead of links to the Figma comment
  *   node _2-generate-design-critique.mjs <run folder | comments.json>   # explicit input
  *   node _2-generate-design-critique.mjs --out=<dir>        # look for the newest run folder in <dir> instead of next to this script
  *
@@ -29,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const USAGE =
-  'Usage: node _2-generate-design-critique.mjs [run-folder | comments.json] [--user=true|false] [--out=<dir>]';
+  'Usage: node _2-generate-design-critique.mjs [run-folder | comments.json] [--user=true|false] [--links=true|false] [--out=<dir>]';
 
 function fail(message) {
   console.error(message);
@@ -38,17 +39,20 @@ function fail(message) {
 
 function parseArgs(argv) {
   let showUser = false;
+  let showLinks = true;
   let input;
   let outDir = root;
   for (const arg of argv) {
     const user = /^--user=(.*)$/.exec(arg);
+    const links = /^--links=(.*)$/.exec(arg);
     const out = /^--out=(.+)$/.exec(arg);
     if (user && ['true', 'false'].includes(user[1])) showUser = user[1] === 'true';
+    else if (links && ['true', 'false'].includes(links[1])) showLinks = links[1] === 'true';
     else if (out) outDir = resolve(out[1]);
-    else if (!user && !arg.startsWith('--') && !input) input = resolve(arg);
+    else if (!user && !links && !arg.startsWith('--') && !input) input = resolve(arg);
     else fail(`Invalid argument "${arg}".\n${USAGE}`);
   }
-  return { showUser, input, outDir };
+  return { showUser, showLinks, input, outDir };
 }
 
 const commentsFileIn = (dir) => readdirSync(dir).find((f) => /^.+-figma-comments(-\d+)?\.json$/.test(f));
@@ -72,7 +76,7 @@ function resolveInput(path) {
   return { runDir: path, jsonPath: join(path, file) };
 }
 
-const { showUser, input, outDir } = parseArgs(process.argv.slice(2));
+const { showUser, showLinks, input, outDir } = parseArgs(process.argv.slice(2));
 const { runDir, jsonPath } = resolveInput(input ?? newestRunDir(outDir));
 console.log(`Reading ${jsonPath}`);
 
@@ -178,11 +182,11 @@ function renderThreads(items) {
       if (item.id && roots.has(item.parent_id)) return [];
       if (!roots.has(item.id)) return [renderComment(item)];
       const pin = /^\d+$/.test(item.comment_thread) ? item.comment_thread : '?';
-      const link = /^https:\/\/www\.figma\.com\/file\/[A-Za-z0-9_-]+\?node-id=[A-Za-z0-9%:_-]+#[A-Za-z0-9_-]+$/.test(
-        item.link,
-      )
-        ? `[${pin}](${item.link})`
-        : pin;
+      const link =
+        showLinks &&
+        /^https:\/\/www\.figma\.com\/file\/[A-Za-z0-9_-]+\?node-id=[A-Za-z0-9%:_-]+#[A-Za-z0-9_-]+$/.test(item.link)
+          ? `[${pin}](${item.link})`
+          : pin;
       return [
         renderComment(item, `- [${item.has_done_reaction === true ? 'x' : ' '}] **${link}**: `),
         ...(replies.get(item.id) ?? []).map((reply) => renderComment(reply, '  - ', '    ')),

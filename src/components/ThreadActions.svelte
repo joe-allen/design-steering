@@ -13,7 +13,7 @@
     updateDraft,
   } from '../lib/session.svelte.js';
 
-  let { thread, runDir, showAuthors = false } = $props();
+  let { thread, runDir, showAuthors = false, showLinks = true } = $props();
   let verifyingId = $state(null);
 
   const actions = $derived((session.outbox?.actions ?? []).filter((action) => action.rootId === thread.rootId));
@@ -65,7 +65,7 @@
       disabled={disabled || markLocked}
       onchange={toggleMark}
     />
-    <strong><a {href}>{thread.pin}</a>:</strong>
+    <strong><a {href} class:plain={!showLinks}>{thread.pin}</a>:</strong>
     <div class="comment">
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       {@html message}
@@ -261,6 +261,11 @@
   .result-error {
     color: var(--danger);
   }
+  /* The saved critique has plain pin numbers, so don't style them as links. */
+  .plain {
+    color: var(--foreground);
+  }
+
   textarea {
     box-sizing: border-box;
     inline-size: 100%;

@@ -19,14 +19,14 @@ const {
 beforeEach(() => disk.clear());
 
 describe('settings store', () => {
-  test('first launch: empty token and Node path, images on, author off, no page or run name', async () => {
-    expect(await loadSettings()).toEqual({ token: '', images: true, user: false, nodePath: '' });
+  test('first launch: empty token and Node path, images on, author off, links on, no page or run name', async () => {
+    expect(await loadSettings()).toEqual({ token: '', images: true, user: false, links: true, nodePath: '' });
     expect(await loadLastPage()).toBe('');
     expect(await loadCritiqueLayout()).toBe('single');
   });
 
   test('save then reload restores every value', async () => {
-    const saved = { token: 'figd_abc', images: false, user: true, nodePath: '/usr/local/bin/node' };
+    const saved = { token: 'figd_abc', images: false, user: true, links: false, nodePath: '/usr/local/bin/node' };
     await saveSettings(saved);
     expect(await loadSettings()).toEqual(saved);
   });

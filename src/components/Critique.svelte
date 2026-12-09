@@ -19,7 +19,12 @@
   <ul {...list.attributes}>
     {#each list.items as item, index (item.thread?.rootId ?? index)}
       {#if item.thread}
-        <ThreadActions thread={item.thread} {runDir} showAuthors={structured.showAuthors} />
+        <ThreadActions
+          thread={item.thread}
+          {runDir}
+          showAuthors={structured.showAuthors}
+          showLinks={structured.showLinks}
+        />
       {:else}
         <!-- eslint-disable-next-line svelte/no-at-html-tags -->
         {@html item.html}
@@ -38,7 +43,7 @@
   {#if structured}
     {#each structured.blocks as block, index (index)}
       {#if block.kind === 'screen'}
-        <div class="screen">
+        <div class="frame">
           <!-- eslint-disable-next-line svelte/no-at-html-tags -->
           {@html block.image}
           {@render threadList(block.list)}
@@ -161,7 +166,9 @@
     pointer-events: none;
   }
 
+  /* Tailwind's preflight zeroes margins, which removes the browser's dialog centering. */
   .image-viewer {
+    margin: auto;
     max-inline-size: 90vw;
     max-block-size: 90dvh;
     padding: 0;
@@ -201,12 +208,12 @@
   }
 
   /* when NOT in grid mode */
-  .critique > :global(.screen > ul > li:last-child) {
+  .critique > :global(.frame > ul > li:last-child) {
     margin-block-end: 72px;
     max-width: 72ch;
   }
 
-  .critique > :global(.screen > ul > li) {
+  .critique > :global(.frame > ul > li) {
     max-width: 72ch;
     text-wrap: pretty;
   }
@@ -219,41 +226,41 @@
     }
 
     .critique.grid > :global(*),
-    .critique.grid > :global(.screen > *) {
+    .critique.grid > :global(.frame > *) {
       min-inline-size: 0;
       margin-block: 0;
     }
 
-    .critique.grid > :global(.screen) {
+    .critique.grid > :global(.frame) {
       display: grid;
       grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
       gap: 120px;
       align-items: start;
     }
 
-    .critique.grid > :global(.screen > p) {
+    .critique.grid > :global(.frame > p) {
       grid-area: 1 / 2;
     }
 
     /* A sticky element is bounded by its parent, so each list stays beside its own image. */
-    .critique.grid > :global(.screen > ul) {
+    .critique.grid > :global(.frame > ul) {
       grid-area: 1 / 1;
       position: sticky;
       inset-block-start: 0;
     }
 
-    .critique.grid > :global(.screen img),
-    .critique.grid > :global(.screen .screen-image) {
+    .critique.grid > :global(.frame img),
+    .critique.grid > :global(.frame .screen-image) {
       max-inline-size: 100%;
       margin-block: 0;
     }
 
-    .critique.grid > :global(.screen > ul > li:first-child) {
+    .critique.grid > :global(.frame > ul > li:first-child) {
       margin-block-start: 0;
     }
 
     /* when in grid mode */
-    .critique.grid > :global(.screen > ul > li:last-child) {
+    .critique.grid > :global(.frame > ul > li:last-child) {
       padding-block-end: 1rem;
     }
   }

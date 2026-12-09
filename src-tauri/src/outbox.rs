@@ -67,6 +67,8 @@ pub struct Thread {
     pub done: bool,
     pub resolved: bool,
     pub link: String,
+    /// File name in `screens/` of the frame image the fetch exported for this thread's frame.
+    pub image: Option<String>,
     pub replies: Vec<ThreadReply>,
 }
 
@@ -101,6 +103,8 @@ struct SnapshotComment {
     link: Option<String>,
     #[serde(default)]
     resolved_at: Option<String>,
+    #[serde(default)]
+    screen_image_path: Option<String>,
 }
 
 fn regular_file(path: &Path) -> Result<(), String> {
@@ -224,6 +228,12 @@ pub fn read_thread_info(runs_dir: &Path, id: &str) -> Result<ThreadInfo, String>
                     .as_ref()
                     .is_some_and(|value| !value.is_empty()),
                 link: comment.link.clone().unwrap_or_default(),
+                image: comment
+                    .screen_image_path
+                    .as_deref()
+                    .and_then(|path| path.strip_prefix("screens/"))
+                    .filter(|name| !name.is_empty() && !name.contains('/'))
+                    .map(str::to_string),
                 replies: Vec::new(),
             });
         }
@@ -593,7 +603,8 @@ mod tests {
                 {"file_key":"BRANCH", "id":"root", "parent_id":null,
                  "has_done_reaction":true, "screen":"1. Home", "comment_thread":"2",
                  "message":"Make this bigger", "user":"ada", "resolved_at":"2026-01-01",
-                 "link":"https://www.figma.com/file/BRANCH?node-id=1-1#root"},
+                 "link":"https://www.figma.com/file/BRANCH?node-id=1-1#root",
+                 "screen_image_path":"screens/1-home.png"},
                 {"file_key":"BRANCH", "id":"reply", "parent_id":"root",
                  "has_done_reaction":false, "screen":"1. Home", "comment_thread":"2",
                  "message":"Agreed", "user":"grace"},
@@ -617,6 +628,8 @@ mod tests {
         assert_eq!(info.threads[0].pin, "2");
         assert!(info.threads[0].done);
         assert!(info.threads[0].resolved);
+        assert_eq!(info.threads[0].image.as_deref(), Some("1-home.png"));
+        assert_eq!(info.threads[1].image, None);
         assert_eq!(info.threads[0].replies[0].id, "reply");
         assert_eq!(info.threads[0].replies[0].message, "Agreed");
         assert_eq!(info.threads[1].root_id, "other-root");

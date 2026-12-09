@@ -7,7 +7,7 @@ Defines the Settings screen and the values it persists, which mirror the options
 ## Requirements
 
 ### Requirement: Settings fields
-The Settings screen SHALL provide a field for the Figma personal access token, toggles for including frame images (default on) and showing the comment author (default off), and an optional Node path. It SHALL NOT provide fields for the Figma page URL or the run name, which are entered on the Comments screen.
+The Settings screen SHALL provide a field for the Figma personal access token, toggles for including frame images (default on) and showing the comment author (default off), and an optional Node path. It SHALL NOT provide fields for the Figma page URL or the run name, which are entered on the Critique screen.
 
 #### Scenario: First launch defaults
 - **GIVEN** the app has never been configured
@@ -19,7 +19,7 @@ The Settings screen SHALL provide a field for the Figma personal access token, t
 - **THEN** there is no field for the Figma page URL or the run name
 
 ### Requirement: Settings persist
-Saving SHALL store all Settings values so they are restored after the app is closed and reopened, and SHALL NOT change the last page URL remembered by the Comments screen.
+Saving SHALL store all Settings values so they are restored after the app is closed and reopened, and SHALL NOT change the last page URL remembered by the Critique screen.
 
 #### Scenario: Save and relaunch
 - **WHEN** the user enters a token, changes the toggles, saves, quits and reopens the app
@@ -30,9 +30,9 @@ Saving SHALL store all Settings values so they are restored after the app is clo
 - **THEN** the app confirms the save, or shows an error if the settings could not be written
 
 #### Scenario: Saving keeps the remembered page
-- **GIVEN** a page URL was used for a run on the Comments screen
+- **GIVEN** a page URL was used for a run on the Critique screen
 - **WHEN** the user saves Settings
-- **THEN** the Comments form is still pre-filled with that page URL
+- **THEN** the Critique form is still pre-filled with that page URL
 
 ### Requirement: Token handling
 The token field SHALL be masked and SHALL provide a way to clear the saved token. The token SHALL be stored only in the app's settings file and SHALL NOT appear in any log pane, run folder, generated markdown, or history label.
@@ -47,23 +47,24 @@ The token field SHALL be masked and SHALL provide a way to clear the saved token
 - **THEN** no token remains stored and the next run asks for one
 
 ### Requirement: Required values before a run
-A run SHALL NOT start while the token or page URL is empty. A missing token SHALL be reported with a message that directs the user to Settings, and a missing page URL SHALL be reported on the Comments screen next to the URL input.
+A run SHALL NOT start while the token or page URL is empty. A missing token SHALL be reported with a message that directs the user to Settings, and a missing page URL SHALL be reported on the Critique screen next to the URL input.
 
 #### Scenario: Missing token
 - **GIVEN** a page URL is entered but no token is saved
-- **WHEN** the user clicks "Get comments"
+- **WHEN** the user clicks "Get critique"
 - **THEN** no run starts and a message says the Figma token is missing and points to Settings
 
 #### Scenario: Missing page URL
 - **GIVEN** a token is saved and the page URL input is empty
-- **WHEN** the user clicks "Get comments"
+- **WHEN** the user clicks "Get critique"
 - **THEN** no run starts and a message next to the input says the Figma page URL is missing
 
 ### Requirement: Settings map to script options
-Each run option SHALL correspond to its existing script option: page URL and run name from Comments, and token, images toggle and author toggle from Settings. The interface language SHALL NOT be passed to the scripts.
+Each Settings value and each Critique form input SHALL correspond to exactly one existing script option: page URL and run name from the Critique form, and token, images toggle and author toggle from Settings. The interface language SHALL NOT be passed to the scripts.
 
 #### Scenario: Run name used as folder name
-- **WHEN** the run name "checkout" is entered on the Comments screen
+- **GIVEN** the run name "checkout" is entered on the Critique screen
+- **WHEN** a run completes
 - **THEN** the run folder is named `checkout-design-critique` (or its next free numbered form)
 
 #### Scenario: Images off

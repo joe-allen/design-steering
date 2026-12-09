@@ -39,7 +39,7 @@ const PIN_COLOR = '#2EA5F7';
 const PIN_FONT = 'Helvetica, Arial, sans-serif';
 
 /**
- * Wraps each screen's image paragraph and the comment list that follows it in `div.screen`, so the
+ * Wraps each screen's image paragraph and the comment list that follows it in `div.frame`, so the
  * pair can be laid out (and its comments made sticky) as one unit.
  */
 function groupFrames(fragment) {
@@ -47,7 +47,7 @@ function groupFrames(fragment) {
     const comments = image.nextElementSibling;
     if (image.tagName !== 'P' || !image.querySelector('img') || comments?.tagName !== 'UL') continue;
     const screenBlock = fragment.ownerDocument.createElement('div');
-    screenBlock.className = 'screen';
+    screenBlock.className = 'frame';
     image.before(screenBlock);
     screenBlock.append(image, comments);
   }
@@ -215,7 +215,7 @@ function fragmentHtml(fragment) {
 
 /**
  * Renders the critique, wrapping frame images with their pin overlay and grouping each image
- * paragraph and its comment list in `div.screen`.
+ * paragraph and its comment list in `div.frame`.
  */
 function critiqueFragment(markdown, { pins, onFrame, ...options }) {
   const files = new WeakMap();
@@ -277,25 +277,37 @@ export function renderThreadText(message, options, { root = false } = {}) {
   return fragmentHtml(content);
 }
 
-function threadPrefix(thread) {
+function threadPrefix(thread, showLinks = true) {
   const pin = /^\d+$/.test(thread.pin) ? thread.pin : '?';
-  const link = FIGMA_COMMENT_LINK.test(thread.link) ? `[${pin}](${thread.link})` : pin;
+  const link = showLinks && FIGMA_COMMENT_LINK.test(thread.link) ? `[${pin}](${thread.link})` : pin;
   return `- [${thread.done ? 'x' : ' '}] **${link}**: `;
 }
 
-function generatedThread(thread, showAuthors) {
+function generatedThread(thread, showAuthors, showLinks) {
   return [
-    generatedComment(thread, threadPrefix(thread), '  ', showAuthors),
+    generatedComment(thread, threadPrefix(thread, showLinks), '  ', showAuthors),
     ...(thread.replies ?? []).map((reply) => generatedComment(reply, '  - ', '    ', showAuthors)),
   ].join('\n');
 }
 
+// The generator's link option belongs to the saved preview, not today's Settings.
+function showsLinks(markdown, threads) {
+  const text = `\n${markdown.replace(/\r\n/g, '\n')}`;
+  for (const thread of threads) {
+    if (!FIGMA_COMMENT_LINK.test(thread.link)) continue;
+    const linked = text.includes(`\n${threadPrefix(thread, true)}`);
+    const plain = text.includes(`\n${threadPrefix(thread, false)}`);
+    if (linked !== plain) return linked;
+  }
+  return true;
+}
+
 // The generator's author option belongs to the saved preview, not today's Settings.
-function showsAuthors(markdown, threads) {
+function showsAuthors(markdown, threads, showLinks) {
   const text = `\n${markdown.replace(/\r\n/g, '\n')}\n`;
   for (const thread of threads) {
     const entries = [
-      [thread, threadPrefix(thread), '  '],
+      [thread, threadPrefix(thread, showLinks), '  '],
       ...(thread.replies ?? []).map((reply) => [reply, '  - ', '    ']),
     ];
     for (const [comment, prefix, indent] of entries) {
@@ -336,13 +348,14 @@ function listBlock(list, slots) {
 export function prepareThreadCritique(markdown, options, threads) {
   const text = markdown.replace(/\r\n/g, '\n');
   const padded = `\n${text}\n`;
-  const showAuthors = showsAuthors(text, threads);
+  const showLinks = showsLinks(text, threads);
+  const showAuthors = showsAuthors(text, threads, showLinks);
   let markerPrefix = 'DesignSteeringThreadSlot';
   while (text.includes(markerPrefix)) markerPrefix += 'X';
 
   const matches = [];
   threads.forEach((thread, index) => {
-    const body = generatedThread(thread, showAuthors);
+    const body = generatedThread(thread, showAuthors, showLinks);
     const needle = `\n${body}\n`;
     const start = padded.indexOf(needle);
     if (start >= 0 && padded.indexOf(needle, start + 1) === -1) {
@@ -380,14 +393,17 @@ export function prepareThreadCritique(markdown, options, threads) {
     if (!thread) continue;
     const list = item.parentElement;
     const parent = list?.parentNode;
-    const inFrame = parent?.className === 'screen' && parent.parentNode === fragment;
+    const inFrame = parent?.className === 'frame' && parent.parentNode === fragment;
     const topLevel = parent === fragment || inFrame;
     const frameNumber = /^(\d+)\./.exec(thread.screen)?.[1];
     const imageName = inFrame ? frameFiles.get(parent.querySelector('img')) : null;
     const imageNumber = /^(\d+)-.+\.png$/i.exec(imageName ?? '')?.[1];
+    // Runs fetched before threads carried their image fall back to comparing the frame numbers.
     const sameFrame =
       !inFrame ||
-      (frameNumber && imageNumber && frameNumber.replace(/^0+(?=\d)/, '') === imageNumber.replace(/^0+(?=\d)/, ''));
+      (thread.image
+        ? thread.image === imageName
+        : frameNumber && imageNumber && frameNumber.replace(/^0+(?=\d)/, '') === imageNumber.replace(/^0+(?=\d)/, ''));
     const simple =
       item.children.length === 0 ||
       (item.children.length === 1 &&
@@ -406,7 +422,7 @@ export function prepareThreadCritique(markdown, options, threads) {
   }
 
   const blocks = [...fragment.childNodes].map((node) => {
-    if (node.nodeType === 1 && node.className === 'screen') {
+    if (node.nodeType === 1 && node.className === 'frame') {
       const [image, list] = node.children;
       if ([...list.childNodes].some((item) => slots.has(item))) {
         return { kind: 'screen', image: nodeHtml(image), list: listBlock(list, slots) };
@@ -425,7 +441,7 @@ export function prepareThreadCritique(markdown, options, threads) {
       list: { attributes: {}, items: unmatched.map((thread) => ({ thread })) },
     });
   }
-  return { blocks, showAuthors };
+  return { blocks, showAuthors, showLinks };
 }
 
 /** Link clicks never navigate the app; external links go to the system browser. */

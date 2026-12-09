@@ -307,3 +307,49 @@ button:not(.e-nav__item--link):hover::after {
 .lowercase {
   text-transform: lowercase;
 }
+
+/* Print only the critique: hide everything that neither is nor contains it, and let its
+   containers grow so the whole critique flows across pages instead of one scrolled screen. */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  body :not(.critique, .critique *, :has(.critique)) {
+    display: none !important;
+  }
+
+  :has(.critique) {
+    display: block !important;
+    block-size: auto !important;
+    max-block-size: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .critique button:not(.image-zoom),
+  .critique textarea,
+  .critique .draft {
+    display: none !important;
+  }
+
+  /* One frame per page; the first follows the heading. */
+  .critique > .frame ~ .frame {
+    break-before: page;
+  }
+
+  /* Fit each image (and its pin overlay) on a single page instead of splitting it. */
+  .critique .screen-image {
+    inline-size: fit-content !important;
+    max-inline-size: 100% !important;
+    break-inside: avoid;
+  }
+
+  .critique img {
+    inline-size: auto !important;
+    max-inline-size: 100% !important;
+    max-block-size: 85vh !important;
+    break-inside: avoid;
+  }
+}

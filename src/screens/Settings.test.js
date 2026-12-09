@@ -96,11 +96,12 @@ describe('Settings screen', () => {
     expect(document.documentElement.lang).toBe('es');
     expect(screen.getByLabelText(/Ruta de Node/)).toBe(nodePath);
     expect(nodePath.value).toBe('/opt/node');
-    expect(disk.get('interfaceLanguage')).toBe('es');
+    await waitFor(() => expect(disk.get('interfaceLanguage')).toBe('es'));
     expect(disk.has('nodePath')).toBe(false);
 
     await userEvent.selectOptions(picker, 'en');
     await screen.findByRole('heading', { name: 'Settings' });
+    await waitFor(() => expect(disk.get('interfaceLanguage')).toBe('en'));
     expect(document.documentElement.lang).toBe('en');
     expect(nodePath.value).toBe('/opt/node');
   });

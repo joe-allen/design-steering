@@ -102,6 +102,12 @@ msgstr "Language changed, but the selection could not be saved."
 msgid "Interface language"
 msgstr "Interface language"
 
+#~ msgid "Design<0/>Steering"
+#~ msgstr "Design<0/>Steering"
+
+#~ msgid "v{0}"
+#~ msgstr "v{0}"
+
 #: src/screens/Settings.svelte
 msgid "Show comment link"
 msgstr "Show comment link"

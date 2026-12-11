@@ -1,4 +1,5 @@
 <script>
+  import { Button } from '$lib/components';
   import NewProject from '../components/NewProject.svelte';
   import ProjectView from '../components/ProjectView.svelte';
   import { filterProjects, listProjects, projectName, removeProject } from '../lib/projects.js';
@@ -63,8 +64,8 @@
             Remove “{projectName(confirming.path)}” from the list? Its folder and files are not changed.
           </p>
           <div class="confirm__actions">
-            <button type="button" class="danger" onclick={confirmRemoval}>Remove</button>
-            <button type="button" onclick={() => (confirming = null)}>Cancel</button>
+            <Button variant="destructive" size="sm" onclick={confirmRemoval}>Remove</Button>
+            <Button variant="ghost" size="sm" onclick={() => (confirming = null)}>Cancel</Button>
           </div>
         </div>
       {/if}
@@ -90,18 +91,23 @@
           <ul>
             {#each visible as project (project.path)}
               <li>
-                <button type="button" class="open" onclick={() => showProject(project.path)}>
+                <Button
+                  variant="secondary"
+                  class="h-auto flex-1 flex-col items-start justify-start gap-1 p-3 text-start font-normal break-all whitespace-normal"
+                  onclick={() => showProject(project.path)}
+                >
                   <strong>{projectName(project.path)}</strong>
                   <span class="muted">{project.path}</span>
-                </button>
-                <button
-                  type="button"
-                  class="remove"
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  class="h-auto"
                   aria-label={`Remove ${projectName(project.path)} from the list`}
                   onclick={() => (confirming = project)}
                 >
                   Remove
-                </button>
+                </Button>
               </li>
             {/each}
           </ul>
@@ -150,39 +156,6 @@
     gap: 8px;
   }
 
-  .open {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 12px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--card);
-    color: var(--foreground);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 400;
-    text-align: start;
-    cursor: pointer;
-    word-break: break-all;
-  }
-
-  .remove,
-  .confirm button {
-    padding-block: 8px;
-    padding-inline: 12px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--card);
-    color: var(--foreground);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    min-block-size: 0;
-    cursor: pointer;
-  }
-
   .confirm {
     max-inline-size: 560px;
     margin-block-end: 24px;
@@ -200,15 +173,6 @@
   .confirm__actions {
     display: flex;
     gap: 8px;
-  }
-
-  .confirm .danger {
-    background: var(--danger);
-    color: #fff;
-  }
-
-  .confirm button:not(.danger) {
-    background: var(--surface-item);
   }
 
   .note {

@@ -1,4 +1,5 @@
 <script>
+  import { Button } from '$lib/components';
   import { listRuns } from '../lib/api.js';
   import { filterRuns, formatDate } from '../lib/history.js';
   import { openRun, removeAllRuns, removeRun, session } from '../lib/session.svelte.js';
@@ -55,8 +56,8 @@
           {/if}
         </p>
         <div class="confirm__actions">
-          <button type="button" class="danger" onclick={confirmRemoval}>Remove</button>
-          <button type="button" onclick={() => (confirming = null)}>Cancel</button>
+          <Button variant="destructive" size="sm" onclick={confirmRemoval}>Remove</Button>
+          <Button variant="ghost" size="sm" onclick={() => (confirming = null)}>Cancel</Button>
         </div>
       </div>
     {/if}
@@ -75,14 +76,15 @@
           placeholder="Search"
           bind:value={query}
         />
-        <button
-          type="button"
-          class="remove-all"
+        <Button
+          variant="destructive"
+          size="sm"
+          class="h-auto self-stretch"
           disabled={session.running || session.queueBusy || Boolean(session.pendingCandidate)}
           onclick={() => (confirming = { all: true })}
         >
           Remove all
-        </button>
+        </Button>
       </div>
       {#if visible.length === 0}
         <p class="note">No critiques match “{query.trim()}”.</p>
@@ -91,7 +93,11 @@
           {#each visible as run (run.id)}
             {@const label = `${formatDate(run.modifiedMs)} ${run.name}`}
             <li>
-              <button type="button" class="open space-between" onclick={() => openRun(run.id)}>
+              <Button
+                variant="secondary"
+                class="h-auto flex-1 justify-between p-3 text-start font-normal"
+                onclick={() => openRun(run.id)}
+              >
                 <span class="muted">{formatDate(run.modifiedMs)}</span>
                 <span>
                   {run.name}
@@ -99,17 +105,18 @@
                     <span class="partial-label">Partial export</span>
                   {/if}
                 </span>
-              </button>
-              <button
-                type="button"
-                class="remove"
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                class="h-auto"
                 aria-label={`Remove ${label}`}
                 title="Remove"
                 disabled={session.running || session.queueBusy || Boolean(session.pendingCandidate)}
                 onclick={() => (confirming = { id: run.id, label })}
               >
                 Remove
-              </button>
+              </Button>
             </li>
           {/each}
         </ul>
@@ -139,27 +146,6 @@
     font-size: 14px;
   }
 
-  .remove-all,
-  .remove,
-  .confirm button {
-    padding-block: 8px;
-    padding-inline: 12px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--card);
-    color: var(--foreground);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-  }
-
-  .remove-all:disabled,
-  .remove:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
   .confirm {
     max-inline-size: 560px;
     margin-block-end: 24px;
@@ -180,11 +166,6 @@
     gap: 8px;
   }
 
-  .confirm .danger {
-    background: var(--danger);
-    color: #fff;
-  }
-
   ul {
     display: flex;
     flex-direction: column;
@@ -198,19 +179,6 @@
   li {
     display: flex;
     gap: 8px;
-  }
-
-  li .open {
-    flex: 1;
-    padding: 12px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--card);
-    color: var(--foreground);
-    font: inherit;
-    font-size: 14px;
-    text-align: start;
-    cursor: pointer;
   }
 
   .partial-label {

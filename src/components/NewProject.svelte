@@ -1,5 +1,6 @@
 <script>
   import { open } from '@tauri-apps/plugin-dialog';
+  import { Button } from '$lib/components';
   import { createDesignMd, listStarters, readProject, saveProject, useStarter } from '../lib/api.js';
   import { buildDesignMd } from '../lib/design-template.js';
   import {
@@ -159,15 +160,15 @@
   {#if step === 'folder'}
     <p>Choose the folder for the project. It will be named after the folder.</p>
     <div class="actions">
-      <button type="button" class="action" onclick={chooseFolder}>Choose folder</button>
-      <button type="button" class="action" onclick={oncancel}>Cancel</button>
+      <Button onclick={chooseFolder}>Choose folder</Button>
+      <Button variant="ghost" onclick={oncancel}>Cancel</Button>
     </div>
   {:else if step === 'design'}
     <p><strong>{projectName(path)}</strong> has no DESIGN.md. Nothing is written until you finish one of these.</p>
     <div class="actions">
-      <button type="button" class="action" onclick={startScratch}>Start from scratch</button>
-      <button type="button" class="action" onclick={chooseStarter}>Use a starter</button>
-      <button type="button" class="action" onclick={oncancel}>Cancel</button>
+      <Button onclick={startScratch}>Start from scratch</Button>
+      <Button onclick={chooseStarter}>Use a starter</Button>
+      <Button variant="ghost" onclick={oncancel}>Cancel</Button>
     </div>
   {:else if step === 'scratch'}
     <form onsubmit={createScratch} novalidate>
@@ -207,9 +208,9 @@
         <input type="text" bind:value={answers.bodyFont} placeholder="Avenir Next" />
       </label>
       <div class="actions">
-        <button type="submit" class="action" disabled={busy}>Create DESIGN.md</button>
-        <button type="button" class="action" onclick={() => (step = 'design')}>Back</button>
-        <button type="button" class="action" onclick={oncancel}>Cancel</button>
+        <Button type="submit" disabled={busy}>Create DESIGN.md</Button>
+        <Button variant="ghost" onclick={() => (step = 'design')}>Back</Button>
+        <Button variant="ghost" onclick={oncancel}>Cancel</Button>
       </div>
     </form>
   {:else if step === 'starter'}
@@ -222,21 +223,21 @@
           <li>
             <span class="title">{starter.label}</span>
             <span class="muted">{starter.source} · {starter.license}</span>
-            <button type="button" class="action" disabled={busy} onclick={() => pickStarter(starter.id)}>
+            <Button disabled={busy} onclick={() => pickStarter(starter.id)}>
               {starterError ? 'Retry' : 'Use'}
-            </button>
+            </Button>
           </li>
         {/each}
       </ul>
     {:else if !starterError}
       <p class="note">Loading starters…</p>
     {:else}
-      <button type="button" class="action" onclick={chooseStarter}>Retry</button>
+      <Button onclick={chooseStarter}>Retry</Button>
     {/if}
     <div class="actions">
-      <button type="button" class="action" onclick={startScratch}>Start from scratch</button>
-      <button type="button" class="action" onclick={() => (step = 'design')}>Back</button>
-      <button type="button" class="action" onclick={oncancel}>Cancel</button>
+      <Button onclick={startScratch}>Start from scratch</Button>
+      <Button variant="ghost" onclick={() => (step = 'design')}>Back</Button>
+      <Button variant="ghost" onclick={oncancel}>Cancel</Button>
     </div>
   {:else}
     <p>Link critiques to <strong>{projectName(path)}</strong>, or create the project without any.</p>

@@ -1,4 +1,5 @@
 <script>
+  import { Button } from '$lib/components';
   import { detectNode } from '../lib/api.js';
   import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../lib/settings.js';
   import { interfaceLanguage, selectLanguage } from '../lib/locale.svelte.js';
@@ -90,7 +91,7 @@
               bind:value={settings.token}
               placeholder="figd_abcdefghijklmopqrstuvwxyz-12345"
             />
-            <button type="button" class="action" onclick={clearToken} disabled={!settings.token}>Clear token</button>
+            <Button onclick={clearToken} disabled={!settings.token}>Clear token</Button>
           </span>
         </label>
 
@@ -113,7 +114,7 @@
           <span>Node path (optional)</span>
           <span class="row">
             <input type="text" bind:value={settings.nodePath} placeholder="Detected automatically when empty" />
-            <button type="button" class="action" onclick={detect}>Detect</button>
+            <Button onclick={detect}>Detect</Button>
           </span>
           {#if nodeStatus}
             <span class="note" class:error={!nodeStatus.ok} role="status">{nodeStatus.text}</span>
@@ -121,10 +122,10 @@
         </label>
 
         <div class="footer">
+          <Button type="submit">Save</Button>
           {#if status}
             <span class="note" class:error={!status.ok} role="status">{status.text}</span>
           {/if}
-          <button type="submit" class="action">Save</button>
         </div>
       </form>
     {/if}

@@ -143,7 +143,7 @@
             <div class="toolbar">
               <div class="toolbar__start">
                 <Button disabled={Boolean(session.pendingCandidate)} onclick={backToCritique}>
-                  <ChevronLeft color="#fff" strokeWidth={2} />Back to critique
+                  <ChevronLeft class="text-primary-foreground" strokeWidth={2} />Back to critique
                 </Button>
               </div>
             </div>
@@ -252,7 +252,7 @@
                   onclick={() => downloadDocument()}
                   aria-label={download_label === 'pdf' ? 'Download PDF' : 'Download markdown'}
                 >
-                  <ArrowDownToLine strokeWidth={2} color="#fff" />
+                  <ArrowDownToLine strokeWidth={2} class="text-primary-foreground" />
                   {download_label.toUpperCase()}
                 </Button>
                 <DropdownMenu.Root>
@@ -296,14 +296,14 @@
               disabled={!session.critiqueLayoutReady || session.critiqueLayoutSaving}
               onclick={updateLayout}
             >
-              <Columns2 color="#fff" strokeWidth={2} class="preview-icon" />
+              <Columns2 class="preview-icon text-primary-foreground" strokeWidth={2} />
             </Button>
             {#if session.unlocked && readyCount}
               <Button
                 disabled={session.transitionBusy || Boolean(session.review) || Boolean(session.pendingCandidate)}
                 onclick={reviewPush}
               >
-                <Save color="#fff" strokeWidth={2} />
+                <Save class="text-primary-foreground" strokeWidth={2} />
                 <span class="sr-only">Save</span>
                 <!-- A literal space keeps the accessible name "Save 1 update"; Svelte drops whitespace here. -->
                 <!-- eslint-disable-next-line svelte/no-useless-mustaches -->
@@ -363,7 +363,7 @@
                   Boolean(session.pendingCandidate)}
                 onclick={unlockCritique}
               >
-                <SquarePen color="#fff" strokeWidth={2} />
+                <SquarePen class="text-primary-foreground" strokeWidth={2} />
                 Edit
               </Button>
             {:else}
@@ -376,7 +376,7 @@
                   Boolean(session.pendingCandidate)}
                 onclick={lockCritique}
               >
-                <Lock color="#fff" strokeWidth={2} />
+                <Lock class="text-primary-foreground" strokeWidth={2} />
                 Lock
               </Button>
             {/if}

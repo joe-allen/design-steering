@@ -102,6 +102,15 @@ msgstr "El idioma cambió, pero no se pudo guardar la selección."
 msgid "Interface language"
 msgstr "Idioma de la interfaz"
 
+#~ msgid "Design<0/>Steering"
+#~ msgstr ""
+
+#~ msgid "v{0}"
+#~ msgstr ""
+
 #: src/screens/Settings.svelte
 msgid "Show comment link"
 msgstr "Mostrar el enlace del comentario"
+
+#~ msgid "Savsse"
+#~ msgstr ""

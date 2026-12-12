@@ -15,6 +15,7 @@
     session,
   } from './lib/session.svelte.js';
   import { projectName } from './lib/projects.js';
+  import { Button } from '$lib/components';
   import logo from '../ui-design/logo.svg';
 
   const onProjects = $derived(session.screen === 'projects');
@@ -34,15 +35,15 @@
     <nav>
       <section class="group" aria-label="Projects">
         <div class="group-head">
-          <button
-            type="button"
-            class={['heading', 'e-nav__item--link', { active: projectsHeadingActive }]}
+          <Button
+            variant="ghost"
+            class="font-bold uppercase aria-[current=page]:bg-secondary"
             aria-current={projectsHeadingActive ? 'page' : undefined}
             onclick={() => goToList('projects')}
           >
             Projects
-          </button>
-          <button type="button" class="add e-nav__item--link" aria-label="New project" onclick={newProject}> + </button>
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="New project" onclick={newProject}>+</Button>
         </div>
         <ul class="e-nav__list">
           {#each session.recentProjects as project (project.path)}
@@ -64,17 +65,15 @@
 
       <section class="group" aria-label="Critiques">
         <div class="group-head">
-          <button
-            type="button"
-            class={['heading', 'e-nav__item--link', { active: session.screen === 'critiques' }]}
+          <Button
+            variant="ghost"
+            class="font-bold uppercase aria-[current=page]:bg-secondary"
             aria-current={session.screen === 'critiques' ? 'page' : undefined}
             onclick={() => navigateTo('critiques')}
           >
             Critiques
-          </button>
-          <button type="button" class="add e-nav__item--link" aria-label="New critique" onclick={newCritique}>
-            +
-          </button>
+          </Button>
+          <Button variant="ghost" size="icon" aria-label="New critique" onclick={newCritique}>+</Button>
         </div>
         <ul class="e-nav__list">
           {#each session.recentRuns as run (run.id)}
@@ -93,9 +92,10 @@
         </ul>
       </section>
     </nav>
-    <button
-      type="button"
-      class={['gear', { active: session.screen === 'settings' }]}
+    <Button
+      variant="ghost"
+      size="icon"
+      class="mt-4 self-start aria-[current=page]:bg-secondary"
       aria-label="Settings"
       aria-current={session.screen === 'settings' ? 'page' : undefined}
       onclick={() => navigateTo('settings')}
@@ -106,8 +106,8 @@
         height="24"
         viewBox="0 0 24 24"
         fill="none"
-        stroke="#fff"
-        stroke-width="1"
+        stroke="currentColor"
+        stroke-width="1.4"
         stroke-linecap="round"
         stroke-linejoin="round"
         class="lucide lucide-settings preview-icon"
@@ -116,7 +116,7 @@
           d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
         ></path><circle cx="12" cy="12" r="3"></circle>
       </svg>
-    </button>
+    </Button>
   </aside>
 
   <main class="panel">
@@ -185,23 +185,6 @@
     margin-block: 0.2rem;
   }
 
-  .heading,
-  .add {
-    border: 0;
-    background: transparent;
-    color: var(--foreground);
-    font: inherit;
-    cursor: pointer;
-  }
-
-  .heading {
-    padding: 8px 12px;
-    font-size: 14px;
-    font-weight: 700;
-    /* letter-spacing: 0.08em; */
-    text-transform: uppercase;
-  }
-
   .e-nav__item {
     display: block;
     border-radius: var(--radius);
@@ -213,36 +196,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     color: var(--muted-foreground);
-  }
-
-  .add {
-    padding: 4px 10px;
-    font-size: 18px;
-    font-weight: 600;
-  }
-
-  .gear {
-    margin-block-start: 1rem;
-    align-self: flex-start;
-    padding: 8px;
-    aspect-ratio: 1 / 1;
-    line-height: 0;
-    background: none !important;
-    border: none !important;
-    border-radius: var(--radius);
-
-    &::after {
-      box-shadow: none;
-    }
-
-    & path,
-    & circle {
-      fill: none;
-      stroke: var(--foreground);
-      stroke-width: 1.4;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
   }
 
   .active {

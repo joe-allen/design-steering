@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 const entries = () =>
-  [...screen.getByRole('list').querySelectorAll('li .open')].map((button) =>
+  [...screen.getByRole('list').querySelectorAll('li > button:first-child')].map((button) =>
     button.textContent.replace('Partial export', '').trim(),
   );
 const button = (name) => screen.getByRole('button', { name });

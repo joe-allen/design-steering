@@ -111,3 +111,6 @@ msgstr "Interface language"
 #: src/screens/Settings.svelte
 msgid "Show comment link"
 msgstr "Show comment link"
+
+#~ msgid "Savsse"
+#~ msgstr "Savsse"

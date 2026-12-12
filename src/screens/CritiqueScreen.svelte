@@ -4,7 +4,7 @@
   import { wireUp, release } from 'button-sounds';
   import Critique from '../components/Critique.svelte';
   import { ButtonGroup, Button, DropdownMenu } from '$lib/components';
-  import { MoreHorizontal, ArrowDownToLine } from '$lib/icons';
+  import { MoreHorizontal, ArrowDownToLine, SquarePen, Save, Columns2, Lock, ChevronLeft } from '$lib/icons';
   import LoadingLogo from '../components/LoadingLogo.svelte';
   import { copyRun } from '../lib/api.js';
   import { modal } from '../lib/modal.js';
@@ -142,14 +142,9 @@
           {#if session.run}
             <div class="toolbar">
               <div class="toolbar__start">
-                <button
-                  type="button"
-                  class="action"
-                  disabled={Boolean(session.pendingCandidate)}
-                  onclick={backToCritique}
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>Back to critique
-                </button>
+                <Button disabled={Boolean(session.pendingCandidate)} onclick={backToCritique}>
+                  <ChevronLeft class="text-primary-foreground" strokeWidth={2} />Back to critique
+                </Button>
               </div>
             </div>
           {/if}
@@ -161,7 +156,7 @@
       <div class="error" role="alert">
         <p>{session.error}</p>
         {#if session.errorNeedsSettings}
-          <button type="button" class="link" onclick={() => navigateTo('settings')}>Open Settings</button>
+          <Button variant="link" size="sm" onclick={() => navigateTo('settings')}>Open Settings</Button>
         {/if}
       </div>
     {:else if session.running}
@@ -178,7 +173,7 @@
         {#each skipped as update (update.path)}
           <p>Skipped {projectName(update.path)}: {skipReason(update)}</p>
         {/each}
-        <button type="button" class="link" onclick={dismissProjectUpdates}>Dismiss</button>
+        <Button variant="link" size="sm" onclick={dismissProjectUpdates}>Dismiss</Button>
       </div>
     {/if}
 
@@ -206,12 +201,8 @@
           </ul>
         {/if}
         <div class="partial-decision__actions">
-          <button type="button" class="action" disabled={session.running} onclick={savePartialExport}>
-            Save partial export
-          </button>
-          <button type="button" class="action" disabled={session.running} onclick={discardPartialExport}>
-            Discard
-          </button>
+          <Button disabled={session.running} onclick={savePartialExport}>Save partial export</Button>
+          <Button variant="ghost" disabled={session.running} onclick={discardPartialExport}>Discard</Button>
         </div>
       </section>
     {/if}
@@ -243,19 +234,17 @@
               placeholder="Defaults to Figma's page name"
             />
           </label>
-          <button type="submit" class="action" disabled={Boolean(session.pendingCandidate)}>Get critique</button>
+          <Button type="submit" class="mt-4 self-end" disabled={Boolean(session.pendingCandidate)}>Get critique</Button>
         </form>
       {:else}
         <div class="toolbar">
           <div class="toolbar__start">
-            <button
-              type="button"
-              class="action"
+            <Button
               disabled={session.queueBusy || Boolean(session.review) || Boolean(session.pendingCandidate)}
               onclick={startNewPage}
             >
               New page
-            </button>
+            </Button>
             <div class="download">
               <ButtonGroup.Root>
                 <Button
@@ -263,19 +252,13 @@
                   onclick={() => downloadDocument()}
                   aria-label={download_label === 'pdf' ? 'Download PDF' : 'Download markdown'}
                 >
-                  <ArrowDownToLine color="#fff" />
+                  <ArrowDownToLine strokeWidth={2} class="text-primary-foreground" />
                   {download_label.toUpperCase()}
                 </Button>
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger>
                     {#snippet child({ props })}
-                      <Button
-                        {@attach buttonSound}
-                        {...props}
-                        class="pointer-events-auto"
-                        size="icon"
-                        aria-label="More Options"
-                      >
+                      <Button {@attach buttonSound} {...props} class="pointer-events-auto" aria-label="More Options">
                         <MoreHorizontal />
                       </Button>
                     {/snippet}
@@ -305,62 +288,30 @@
             </div>
           </div>
           <div class="toolbar__end">
-            <button
-              type="button"
-              class="action layout-toggle"
+            <Button
+              class="layout-toggle"
               aria-label="Two-column layout"
               aria-pressed={session.critiqueLayout === 'grid'}
               title="Two-column layout (stacks when the content is 1024px wide or narrower)"
               disabled={!session.critiqueLayoutReady || session.critiqueLayoutSaving}
               onclick={updateLayout}
             >
-              <svg
-                aria-hidden="true"
-                xmlns="http://www.w3.org/2000/svg"
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#ffffff"
-                stroke-width="1"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                class="lucide lucide-columns-2 preview-icon"
-              >
-                <rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" />
-              </svg>
-            </button>
+              <Columns2 class="preview-icon text-primary-foreground" strokeWidth={2} />
+            </Button>
             {#if session.unlocked && readyCount}
-              <button
-                type="button"
-                class="action"
+              <Button
                 disabled={session.transitionBusy || Boolean(session.review) || Boolean(session.pendingCandidate)}
                 onclick={reviewPush}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#ffffff"
-                  stroke-width="1"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="lucide lucide-save preview-icon"
-                >
-                  <title>Save</title>
-                  <path
-                    d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"
-                  /><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /><path d="M7 3v4a1 1 0 0 0 1 1h7" />
-                </svg>
-                {readyCount}
+                <Save class="text-primary-foreground" strokeWidth={2} />
+                <span class="sr-only">Save</span>
+                <!-- A literal space keeps the accessible name "Save 1 update"; Svelte drops whitespace here. -->
+                <!-- eslint-disable-next-line svelte/no-useless-mustaches -->
+                {' '}{readyCount}
                 {readyCount === 1 ? 'update' : 'updates'}
-              </button>
+              </Button>
             {:else}
-              <button
-                type="button"
-                class="action"
+              <Button
                 disabled={session.queueBusy ||
                   session.transitionBusy ||
                   Boolean(session.review) ||
@@ -396,12 +347,10 @@
                     fill="#874FFF"
                   />
                 </svg>
-              </button>
+              </Button>
             {/if}
             {#if !session.unlocked}
-              <button
-                type="button"
-                class="action edit-toggle"
+              <Button
                 aria-label="Unlock critique"
                 aria-pressed={session.unlocked}
                 disabled={session.unlocked ||
@@ -414,27 +363,11 @@
                   Boolean(session.pendingCandidate)}
                 onclick={unlockCritique}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#ffffff"
-                  stroke-width="1"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="lucide lucide-square-pen preview-icon"
-                >
-                  <path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path
-                    d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"
-                  />
-                </svg>Edit
-              </button>
+                <SquarePen class="text-primary-foreground" strokeWidth={2} />
+                Edit
+              </Button>
             {:else}
-              <button
-                type="button"
-                class="action edit-toggle"
+              <Button
                 aria-label="Lock critique"
                 aria-pressed={!session.unlocked}
                 disabled={!session.unlocked ||
@@ -443,22 +376,9 @@
                   Boolean(session.pendingCandidate)}
                 onclick={lockCritique}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="#fff"
-                  stroke-width="1"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  class="lucide lucide-lock preview-icon"
-                >
-                  <rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                </svg>
+                <Lock class="text-primary-foreground" strokeWidth={2} />
                 Lock
-              </button>
+              </Button>
             {/if}
           </div>
         </div>
@@ -511,7 +431,7 @@
               associated with the token saved in Settings.
             </p>
             <div class="review-buttons">
-              <button type="button" class="action" onclick={confirmPush}>
+              <Button onclick={confirmPush}>
                 Send to <svg
                   width="440"
                   height="640"
@@ -541,8 +461,8 @@
                     fill="#874FFF"
                   />
                 </svg>
-              </button>
-              <button type="button" class="action" onclick={cancelPushReview}>Cancel</button>
+              </Button>
+              <Button variant="ghost" onclick={cancelPushReview}>Cancel</Button>
             </div>
           </dialog>
         {/if}
@@ -626,10 +546,6 @@
     font-weight: 700;
   }
 
-  .toolbar__start button:hover {
-    background: var(--surface-item-hover);
-  }
-
   .toolbar__start,
   .toolbar__end {
     display: flex;
@@ -638,16 +554,7 @@
     gap: 0.5rem;
   }
 
-  .layout-toggle,
-  .edit-toggle {
-    justify-content: center;
-  }
-
-  .edit-toggle[aria-pressed='true'] {
-    background: var(--surface-item);
-  }
-
-  .layout-toggle[aria-pressed='true'] svg {
+  .toolbar__end :global(.layout-toggle[aria-pressed='true'] svg) {
     rotate: 90deg;
   }
 
@@ -657,10 +564,6 @@
     align-self: center;
     align-items: stretch;
     gap: 16px;
-  }
-
-  .page-form button:last-of-type {
-    margin-block-start: 1rem;
   }
 
   .page-form label {
@@ -699,18 +602,6 @@
     margin: 0;
     white-space: pre-wrap;
     font-size: 14px;
-  }
-
-  .link {
-    padding-block: 6px;
-    padding-inline: 10px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--muted);
-    color: var(--foreground);
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
   }
 
   .project-notice {
@@ -770,16 +661,13 @@
     gap: 8px;
     margin-block-start: 16px;
   }
-  .review-buttons .action {
-    background: var(--surface-item);
-  }
   .reply-text {
     overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
 
   @container screen (inline-size <= 1024px) {
-    .layout-toggle {
+    .toolbar__end :global(.layout-toggle) {
       display: none !important;
     }
   }

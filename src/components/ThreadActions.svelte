@@ -1,5 +1,6 @@
 <script>
   import { openUrl } from '@tauri-apps/plugin-opener';
+  import { Button } from '$lib/components';
   import { renderThreadText, threadLink } from '../lib/render.js';
   import {
     addDone,
@@ -73,14 +74,14 @@
     {#if showAuthors}<span> ({thread.user})</span>{/if}
     {#if thread.resolved}<span> [Resolved]</span>{/if}
     {#if editable}
-      <button
-        type="button"
-        class="inline"
+      <Button
+        size="xs"
+        class="ms-1 bg-foreground text-background"
         disabled={Boolean(session.actionsError)}
         onclick={() => openReplyEditor(thread.rootId)}
       >
         Reply
-      </button>
+      </Button>
     {/if}
   </div>
 
@@ -110,30 +111,27 @@
       {/if}
       {#if action.error}<p class="result-error">{action.error}</p>{/if}
       {#if action.error && /\b(?:401|403)\b|token|file_comments:write/i.test(action.error)}
-        <button type="button" class="small" onclick={() => navigateTo('settings')}>Open Settings</button>
+        <Button size="sm" onclick={() => navigateTo('settings')}>Open Settings</Button>
       {/if}
       {#if editable && ['inFlight', 'uncertain'].includes(action.status)}
         <div class="buttons">
-          <button type="button" class="small" {disabled} onclick={openThread}>Open in Figma</button>
-          <button type="button" class="small" {disabled} onclick={() => (verifyingId = action.id)}>
-            Retry after checking
-          </button>
+          <Button size="sm" {disabled} onclick={openThread}>Open in Figma</Button>
+          <Button size="sm" {disabled} onclick={() => (verifyingId = action.id)}>Retry after checking</Button>
         </div>
         {#if verifyingId === action.id}
           <div class="verification">
             <p>Check Figma first. Retrying an action that was already sent can create a duplicate.</p>
             <div class="buttons">
-              <button
-                type="button"
-                class="small"
+              <Button
+                size="sm"
                 {disabled}
                 onclick={async () => {
                   if (await retryAction(action.id)) verifyingId = null;
                 }}
               >
                 I checked Figma; retry
-              </button>
-              <button type="button" class="small" {disabled} onclick={() => (verifyingId = null)}>Cancel retry</button>
+              </Button>
+              <Button variant="ghost" size="sm" {disabled} onclick={() => (verifyingId = null)}>Cancel retry</Button>
             </div>
           </div>
         {/if}
@@ -154,25 +152,25 @@
             oninput={(event) => updateDraft(draft.key, event.currentTarget.value)}></textarea>
         </label>
         <div class="buttons">
-          <button
-            type="button"
-            class="inline inline--bg-light"
+          <Button
+            variant="secondary"
+            size="xs"
             aria-label="Discard reply"
             disabled={draft.discarding}
             onclick={() => discardDraft(draft.key)}
           >
             Discard
-          </button>
+          </Button>
           {#if draft.error}
-            <button
-              type="button"
-              class="inline inline--bg-light"
+            <Button
+              variant="secondary"
+              size="xs"
               aria-label="Retry saving draft"
               disabled={draft.discarding}
               onclick={retryDraftSave}
             >
               Retry
-            </button>
+            </Button>
           {/if}
         </div>
       {:else if draft.text.trim()}
@@ -207,31 +205,6 @@
     margin-block-end: 2rem !important;
     font-style: italic;
   }
-  .inline {
-    min-block-size: 0;
-    margin-inline-start: 4px;
-    padding: 0;
-    border: 0;
-    background: none;
-    padding: 3px 6px 4px;
-    border-radius: var(--radius);
-    background: var(--foreground);
-    color: #fff;
-    font-weight: 700;
-    cursor: pointer;
-    text-box-trim: trim-both;
-    text-box-edge: cap alphabetic;
-
-    &.inline--bg-light {
-      background: #fff;
-      color: var(--foreground);
-    }
-  }
-
-  .inline::after {
-    display: none;
-  }
-
   .replies {
     padding-inline-start: 24px;
   }
@@ -285,21 +258,6 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-block: 8px 2rem;
-  }
-  .small {
-    min-block-size: 36px;
-    padding: 6px 12px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--card);
-    color: var(--foreground);
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: default;
   }
   .visually-hidden {
     position: absolute;

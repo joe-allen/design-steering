@@ -1,6 +1,7 @@
 <script>
   import { open } from '@tauri-apps/plugin-dialog';
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { Button } from '$lib/components';
 
   import {
     lintDesign,
@@ -262,8 +263,8 @@
     </div>
     {#if unsaved}<span class="tag">Unsaved changes</span>{/if}
     <span class="split">
-      <button type="button" class="action" disabled={busy || info?.missing} onclick={save}>Save</button>
-      <button type="button" class="action" disabled={busy} onclick={chooseSaveAs}>Save As…</button>
+      <Button disabled={busy || info?.missing} onclick={save}>Save</Button>
+      <Button disabled={busy} onclick={chooseSaveAs}>Save As…</Button>
     </span>
   </div>
   <div class="head-actions"></div>
@@ -274,11 +275,11 @@
     <div class="confirm" role="alertdialog" aria-label="Files already in the folder">
       <p>The chosen folder already has: {saveAsChoice.conflicts.join(', ')}.</p>
       <div class="confirm__actions">
-        <button type="button" class="danger" onclick={() => finishSaveAs(saveAsChoice.to, 'replace')}>Replace</button>
-        <button type="button" onclick={() => finishSaveAs(saveAsChoice.to, 'keep')}>
-          Keep the files already there
-        </button>
-        <button type="button" onclick={() => (saveAsChoice = null)}>Cancel</button>
+        <Button variant="destructive" size="sm" onclick={() => finishSaveAs(saveAsChoice.to, 'replace')}>
+          Replace
+        </Button>
+        <Button size="sm" onclick={() => finishSaveAs(saveAsChoice.to, 'keep')}>Keep the files already there</Button>
+        <Button variant="ghost" size="sm" onclick={() => (saveAsChoice = null)}>Cancel</Button>
       </div>
     </div>
   {/if}
@@ -287,8 +288,8 @@
     <div class="confirm" role="alertdialog" aria-label="Project file changed">
       <p>design-steering.json was changed outside the app. Keep the links from the folder or your unsaved links?</p>
       <div class="confirm__actions">
-        <button type="button" onclick={() => resolveConflict(true)}>Use the folder's links</button>
-        <button type="button" onclick={() => resolveConflict(false)}>Keep my unsaved links</button>
+        <Button size="sm" onclick={() => resolveConflict(true)}>Use the folder's links</Button>
+        <Button size="sm" onclick={() => resolveConflict(false)}>Keep my unsaved links</Button>
       </div>
     </div>
   {/if}
@@ -304,7 +305,7 @@
       </ul>
     {/if}
     <div class="actions">
-      <button type="button" class="action" onclick={remove}>Remove from list</button>
+      <Button onclick={remove}>Remove from list</Button>
     </div>
   {:else if info}
     {#if info.manifestError}
@@ -326,12 +327,12 @@
       {#each info.files as file (file)}
         <li>
           <span class="title">{file}</span>
-          <button type="button" class="action" aria-label={`Open ${file}`} onclick={() => openItem(file)}>Open</button>
+          <Button aria-label={`Open ${file}`} onclick={() => openItem(file)}>Open</Button>
         </li>
       {/each}
       <li>
         <span class="title muted">Project folder</span>
-        <button type="button" class="action" aria-label="Open project folder" onclick={() => openItem('')}>Open</button>
+        <Button aria-label="Open project folder" onclick={() => openItem('')}>Open</Button>
       </li>
     </ul>
 
@@ -355,7 +356,7 @@
       {:else}
         <p class="note error">{lint.message}</p>
       {/if}
-      <div class="actions"><button type="button" class="action" onclick={runLint}>Check again</button></div>
+      <div class="actions"><Button onclick={runLint}>Check again</Button></div>
     </div>
 
     <h2>Critiques</h2>
@@ -375,37 +376,22 @@
               <div class="note">{linkStatus(link)}</div>
             </div>
             <div class="row">
-              <button
-                type="button"
-                class="action"
-                aria-label={`Open ${label}`}
-                disabled={!page}
-                onclick={() => openRun(page.newestRunId)}
-              >
+              <Button aria-label={`Open ${label}`} disabled={!page} onclick={() => openRun(page.newestRunId)}>
                 Open
-              </button>
-              <button
-                type="button"
-                class="action"
+              </Button>
+              <Button
                 aria-label={`Pull ${label} from Figma`}
                 disabled={pullBlocked}
                 onclick={() => pullLinkedPage(link)}
               >
                 Pull from Figma
-              </button>
+              </Button>
               {#if item?.copyExists && !item.unchanged && item.hasRun}
-                <button
-                  type="button"
-                  class="action"
-                  aria-label={`Replace ${label} with latest`}
-                  onclick={() => (confirmingReplace = link)}
-                >
+                <Button aria-label={`Replace ${label} with latest`} onclick={() => (confirmingReplace = link)}>
                   Replace with latest
-                </button>
+                </Button>
               {/if}
-              <button type="button" class="action" aria-label={`Unlink ${label}`} onclick={() => unlink(link)}>
-                Unlink
-              </button>
+              <Button aria-label={`Unlink ${label}`} onclick={() => unlink(link)}>Unlink</Button>
             </div>
           </li>
         {/each}
@@ -419,8 +405,8 @@
           in the folder will be lost.
         </p>
         <div class="confirm__actions">
-          <button type="button" class="danger" onclick={replaceWithLatest}>Replace</button>
-          <button type="button" onclick={() => (confirmingReplace = null)}>Cancel</button>
+          <Button variant="destructive" size="sm" onclick={replaceWithLatest}>Replace</Button>
+          <Button variant="ghost" size="sm" onclick={() => (confirmingReplace = null)}>Cancel</Button>
         </div>
       </div>
     {/if}
@@ -429,7 +415,7 @@
       <LinkPages linked={draft} onconfirm={addLinks} oncancel={() => (linking = false)} />
     {:else}
       <div class="actions">
-        <button type="button" class="action" onclick={() => (linking = true)}>Link critiques</button>
+        <Button onclick={() => (linking = true)}>Link critiques</Button>
       </div>
     {/if}
   {/if}
@@ -540,24 +526,5 @@
   .confirm p {
     margin-block: 0 12px;
     font-size: 14px;
-  }
-
-  .confirm button {
-    padding-block: 8px;
-    padding-inline: 12px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--surface-item);
-    color: var(--foreground);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 700;
-    min-block-size: 0;
-    cursor: pointer;
-  }
-
-  .confirm .danger {
-    background: var(--danger);
-    color: #fff;
   }
 </style>

@@ -1,4 +1,5 @@
 <script>
+  import { Button } from '$lib/components';
   import { listPages } from '../lib/api.js';
   import { formatDate } from '../lib/history.js';
   import { linkKey } from '../lib/projects.js';
@@ -59,8 +60,8 @@
     </ul>
   {/if}
   <div class="actions">
-    <button type="button" class="action" onclick={confirm}>{confirmLabel}</button>
-    <button type="button" class="action" onclick={oncancel}>Cancel</button>
+    <Button onclick={confirm}>{confirmLabel}</Button>
+    <Button variant="ghost" onclick={oncancel}>Cancel</Button>
   </div>
 </section>
 

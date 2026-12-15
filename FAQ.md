@@ -8,7 +8,11 @@ In one design, a screenshot layer had been kept as a colored shape after its ima
 
 Use the reported layer path to find the affected branch. If a former image layer is only providing a background, try replacing it with a new solid rectangle or putting the fill on the enclosing frame. Test the edit in a copy or keep it undoable. There is no need to flatten the design or move a working comment pin.
 
-If the app offers **Save partial export**, it has confirmed some threads but could not check the whole page. Save to keep those matches with a warning, or choose **Discard** to save nothing. After repairing the layer, fetch again (or **Sync comments** from the saved run) for a fresh scan.
+If the app offers **Save partial export**, it has confirmed some threads but could not check the whole page. Save to keep those matches as a separate run, or choose **Discard** to save nothing. Neither choice replaces an earlier run. After repairing the layer, choose **Sync** from the saved run for a fresh scan.
+
+### Why does Sync ask me to replace a critique?
+
+A complete **Sync** refreshes the same entry in **Critiques**. If it has unsent replies, drafts or queued actions, the app counts them before fetching. Choose **Cancel** to keep working or **Replace** to continue. Those updates are discarded only if the replacement succeeds; nothing is sent to Figma. A warning about a leftover backup means the new critique is already in place. The app will retry cleanup next time it opens.
 
 ### What does the app write in a project folder?
 
@@ -28,4 +32,4 @@ No. The check runs the bundled DESIGN.md linter locally with Node, so it needs n
 
 ### What happens to projects if I delete runs?
 
-Nothing. Deleting runs in Critiques does not change any project, its links, or the critique copies in its folder. **Pull from Figma** on a link creates a new run when you need one.
+Nothing. Deleting runs in Critiques does not change any project, its links, or the critique copies in its folder. **Sync** on a link refreshes its newest matching run, or creates one if you deleted them all.

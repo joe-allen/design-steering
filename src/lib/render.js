@@ -58,13 +58,14 @@ function groupFrames(fragment) {
  * frames are removed; images are kept only when they point at the run's `screens/*.png` and are
  * rewritten to its clean copy in `screens/clean/`; links are kept only when they are http(s).
  */
-function sanitize(dirty, { runDir, toUrl = convertFileSrc, onFrame }) {
+function sanitize(dirty, { runDir, assetVersion, toUrl = convertFileSrc, onFrame }) {
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
     if (node.tagName === 'IMG') {
       const match = FRAME_SRC.exec(node.getAttribute('src') ?? '');
       if (match) {
         onFrame?.(node, match[1]);
-        node.setAttribute('src', toUrl(`${runDir}/screens/clean/${match[1]}`));
+        const url = toUrl(`${runDir}/screens/clean/${match[1]}`);
+        node.setAttribute('src', assetVersion ? `${url}?snapshot=${encodeURIComponent(assetVersion)}` : url);
       } else node.remove();
     } else if (node.tagName === 'A') {
       const href = node.getAttribute('href') ?? '';

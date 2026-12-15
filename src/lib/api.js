@@ -3,10 +3,10 @@ import { Channel, invoke } from '@tauri-apps/api/core';
 // Thin wrappers over the Rust commands so screens can be tested with a mock of this module.
 export const detectNode = (nodePath) => invoke('detect_node', { nodePath: nodePath || null });
 
-export function startRun(settings, onEvent) {
+export function startRun({ replaceRunId = null, ...settings }, onEvent) {
   const channel = new Channel();
   channel.onmessage = onEvent;
-  return invoke('start_run', { settings, onEvent: channel });
+  return invoke('start_run', { settings: { ...settings, replaceRunId }, onEvent: channel });
 }
 
 export function savePartialExport(candidateId, onEvent) {

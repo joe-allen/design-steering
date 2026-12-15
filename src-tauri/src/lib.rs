@@ -57,9 +57,15 @@ async fn start_run(
     })
     .await?;
     match execution {
-        runner::RunExecution::Completed { run_id } => {
+        runner::RunExecution::Completed {
+            run_id,
+            cleanup_warning,
+        } => {
             drop(guard);
-            Ok(runner::RunOutcome::Completed { run_id })
+            Ok(runner::RunOutcome::Completed {
+                run_id,
+                cleanup_warning,
+            })
         }
         runner::RunExecution::Pending(candidate) => {
             let outcome = candidate.outcome();

@@ -4,11 +4,11 @@
   import { handleCritiqueClick, prepareThreadCritique, renderCritique, watchPins } from '../lib/render.js';
   import ThreadActions from './ThreadActions.svelte';
 
-  let { markdown, runDir, pins = null, layout = 'single', threadInfo = null, outbox = null } = $props();
+  let { markdown, renderOptions, layout = 'single', threadInfo = null, outbox = null } = $props();
 
-  const html = $derived(renderCritique(markdown, { runDir, pins }));
+  const html = $derived(renderCritique(markdown, renderOptions));
   const structured = $derived(
-    threadInfo && outbox ? prepareThreadCritique(markdown, { runDir, pins }, threadInfo.threads) : null,
+    threadInfo && outbox ? prepareThreadCritique(markdown, renderOptions, threadInfo.threads) : null,
   );
 
   let viewedImage = $state(null);
@@ -21,7 +21,7 @@
       {#if item.thread}
         <ThreadActions
           thread={item.thread}
-          {runDir}
+          {renderOptions}
           showAuthors={structured.showAuthors}
           showLinks={structured.showLinks}
         />

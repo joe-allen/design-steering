@@ -29,8 +29,17 @@
     touchProject,
   } from '../lib/projects.js';
   import { loadSettings } from '../lib/settings.js';
-  import { openRun, pullLinkedPage, refreshNavigation, session } from '../lib/session.svelte.js';
+  import {
+    cancelSync,
+    confirmSync,
+    openRun,
+    pullLinkedPage,
+    refreshNavigation,
+    session,
+  } from '../lib/session.svelte.js';
   import LinkPages from './LinkPages.svelte';
+  import SyncReplaceDialog from './SyncReplaceDialog.svelte';
+  import SyncLabel from './SyncLabel.svelte';
 
   let { path, onmoved, onremoved } = $props();
 
@@ -52,7 +61,13 @@
 
   const draft = $derived(project?.draft ?? []);
   const unsaved = $derived(project ? isUnsaved(project, info?.links ?? []) : false);
-  const pullBlocked = $derived(session.running || session.queueBusy || Boolean(session.pendingCandidate));
+  const pullBlocked = $derived(
+    busy ||
+      session.running ||
+      session.queueBusy ||
+      session.transitionBusy ||
+      Boolean(session.syncPrompt || session.pendingCandidate),
+  );
   const name = $derived(projectName(path));
 
   const stateFor = (link) => info?.links.find((item) => linkKey(item) === linkKey(link));
@@ -154,6 +169,11 @@
 
   const openItem = (item) => openProjectItem(path, item).catch((reason) => (error = String(reason)));
 
+  async function syncPage(action) {
+    error = null;
+    error = (await action()) ?? null;
+  }
+
   async function addLinks(links) {
     linking = false;
     await setDraft(path, [...draft, ...links]);
@@ -243,7 +263,7 @@
     replaced: 'updated to the newest run',
     current: 'already up to date',
     changed: 'not updated because its copy was changed',
-    'no-run': 'has no run in the app; pull the page from Figma',
+    'no-run': 'has no run in the app; sync the page',
     error: 'could not be saved',
   };
   const outcomeTitle = (outcome) => {
@@ -270,6 +290,10 @@
   <div class="head-actions"></div>
 
   {#if error}<p class="note error" role="alert">{error}</p>{/if}
+
+  {#if session.syncPrompt?.fromProject && session.syncPrompt.projectPath === path}
+    <SyncReplaceDialog prompt={session.syncPrompt} onreplace={() => syncPage(confirmSync)} oncancel={cancelSync} />
+  {/if}
 
   {#if saveAsChoice}
     <div class="confirm" role="alertdialog" aria-label="Files already in the folder">
@@ -322,43 +346,6 @@
       </ul>
     {/if}
 
-    <h2>Files</h2>
-    <ul>
-      {#each info.files as file (file)}
-        <li>
-          <span class="title">{file}</span>
-          <Button aria-label={`Open ${file}`} onclick={() => openItem(file)}>Open</Button>
-        </li>
-      {/each}
-      <li>
-        <span class="title muted">Project folder</span>
-        <Button aria-label="Open project folder" onclick={() => openItem('')}>Open</Button>
-      </li>
-    </ul>
-
-    <h2>DESIGN.md check</h2>
-    <div class="lint" aria-label="DESIGN.md check">
-      {#if !lint}
-        <p class="note">Checking…</p>
-      {:else if lint.kind === 'findings'}
-        <p>{lint.summary.errors} errors, {lint.summary.warnings} warnings, {lint.summary.infos} notes</p>
-        <ul>
-          {#each lint.findings as finding, index (index)}
-            <li class="finding">
-              <span class="tag">{severityLabel[finding.severity] ?? finding.severity}</span>
-              {#if finding.path}<code>{finding.path}</code>{/if}
-              <span>{finding.message}</span>
-            </li>
-          {/each}
-        </ul>
-      {:else if lint.kind === 'missing'}
-        <p class="note">DESIGN.md is missing.</p>
-      {:else}
-        <p class="note error">{lint.message}</p>
-      {/if}
-      <div class="actions"><Button onclick={runLint}>Check again</Button></div>
-    </div>
-
     <h2>Critiques</h2>
     {#if draft.length === 0}
       <p class="note">No critiques are linked yet.</p>
@@ -379,12 +366,8 @@
               <Button aria-label={`Open ${label}`} disabled={!page} onclick={() => openRun(page.newestRunId)}>
                 Open
               </Button>
-              <Button
-                aria-label={`Pull ${label} from Figma`}
-                disabled={pullBlocked}
-                onclick={() => pullLinkedPage(link)}
-              >
-                Pull from Figma
+              <Button disabled={pullBlocked} onclick={() => syncPage(() => pullLinkedPage(link))}>
+                <SyncLabel />
               </Button>
               {#if item?.copyExists && !item.unchanged && item.hasRun}
                 <Button aria-label={`Replace ${label} with latest`} onclick={() => (confirmingReplace = link)}>
@@ -418,6 +401,45 @@
         <Button onclick={() => (linking = true)}>Link critiques</Button>
       </div>
     {/if}
+
+    <h2>Files</h2>
+    <ul>
+      {#each info.files as file (file)}
+        <li>
+          <span class="title">{file}</span>
+          <Button aria-label={`Open ${file}`} onclick={() => openItem(file)}>Open</Button>
+        </li>
+      {/each}
+      <li>
+        <span class="title muted">Project folder</span>
+        <Button aria-label="Open project folder" onclick={() => openItem('')}>Open</Button>
+      </li>
+    </ul>
+
+    <h2>DESIGN.md check</h2>
+    <div class="lint" aria-label="DESIGN.md check">
+      {#if !lint}
+        <p class="note">Checking…</p>
+      {:else if lint.kind === 'findings'}
+        <p>{lint.summary.errors} errors, {lint.summary.warnings} warnings, {lint.summary.infos} notes</p>
+        <ul>
+          {#each lint.findings as finding, index (index)}
+            <li class="finding">
+              <span class={`${severityLabel[finding.severity].toLowerCase()} tag`}>
+                {severityLabel[finding.severity] ?? finding.severity}
+              </span>
+              {#if finding.path}<code>{finding.path}</code>{/if}
+              <span>{finding.message}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else if lint.kind === 'missing'}
+        <p class="note">DESIGN.md is missing.</p>
+      {:else}
+        <p class="note error">{lint.message}</p>
+      {/if}
+      <div class="actions"><Button onclick={runLint}>Check again</Button></div>
+    </div>
   {/if}
 </section>
 
@@ -482,10 +504,7 @@
   li {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px;
-    border-radius: var(--radius);
-    background: var(--card);
+    padding: 12px 0;
     font-size: 14px;
   }
 
@@ -499,7 +518,7 @@
   }
 
   .tag {
-    padding: 3px 6px;
+    padding: 3px 6px 3px 0;
     border-radius: var(--radius);
     background: var(--surface-item);
     font-size: 11px;

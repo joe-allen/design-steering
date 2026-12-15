@@ -14,7 +14,7 @@
     updateDraft,
   } from '../lib/session.svelte.js';
 
-  let { thread, runDir, showAuthors = false, showLinks = true } = $props();
+  let { thread, renderOptions, showAuthors = false, showLinks = true } = $props();
   let verifyingId = $state(null);
 
   const actions = $derived((session.outbox?.actions ?? []).filter((action) => action.rootId === thread.rootId));
@@ -28,7 +28,7 @@
   );
   const disabled = $derived(!editable || session.queueBusy || Boolean(session.actionsError));
   const href = $derived(threadLink(session.threadInfo.destination, session.threadInfo.fileKey, thread));
-  const message = $derived(renderThreadText(thread.message, { runDir }, { root: true }));
+  const message = $derived(renderThreadText(thread.message, renderOptions, { root: true }));
 
   function statusLabel(status) {
     return {
@@ -91,7 +91,7 @@
         <li>
           <div class="comment">
             <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-            {@html renderThreadText(reply.message, { runDir })}
+            {@html renderThreadText(reply.message, renderOptions)}
           </div>
           {#if showAuthors}<span> ({reply.user})</span>{/if}
           {#if reply.resolved}<span> [Resolved]</span>{/if}

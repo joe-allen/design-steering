@@ -98,13 +98,13 @@
                 class="h-auto flex-1 justify-between p-3 text-start font-normal"
                 onclick={() => openRun(run.id)}
               >
-                <span class="muted">{formatDate(run.modifiedMs)}</span>
                 <span>
                   {run.name}
                   {#if run.partial}
                     <span class="partial-label">Partial export</span>
                   {/if}
                 </span>
+                <span class="muted">{formatDate(run.modifiedMs)}</span>
               </Button>
               <Button
                 variant="destructive"

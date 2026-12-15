@@ -3,6 +3,7 @@ import {
   deleteRun,
   discardAction,
   editReply,
+  listPages,
   listRuns,
   pushRun,
   queueDone,
@@ -38,6 +39,7 @@ export const session = $state({
   recentProjects: [],
   run: null,
   pendingCandidate: null,
+  syncPrompt: null,
   critiqueLayout: 'single',
   critiqueLayoutReady: false,
   critiqueLayoutSaving: false,
@@ -74,6 +76,7 @@ let queuedOperations = 0;
 
 function clearActions() {
   actionsVersion++;
+  session.syncPrompt = null;
   clearTimeout(draftTimer);
   draftTimer = null;
   session.threadInfo = null;
@@ -191,8 +194,7 @@ async function updateProjects(runId) {
   try {
     const paths = (await listProjects()).map((project) => project.path);
     if (paths.length === 0) return;
-    // A missing folder is surfaced on the Projects screen, so it isn't repeated after every run.
-    const updates = (await updateLinkedProjects(runId, paths)).filter((update) => update.status !== 'missing-folder');
+    const updates = await updateLinkedProjects(runId, paths);
     session.projectUpdates = updates.length > 0 ? updates : null;
   } catch (error) {
     session.projectUpdates = [{ path: 'Projects', status: 'error', message: String(error) }];
@@ -202,15 +204,21 @@ async function updateProjects(runId) {
 export const dismissProjectUpdates = () => (session.projectUpdates = null);
 
 export async function openRun(id) {
-  if (session.pendingCandidate) return;
+  if (session.running || session.pendingCandidate || session.syncPrompt || session.transitionBusy) return;
   if (session.run && !(await finishLocalChanges())) return;
+  await displayRun(id);
+}
+
+async function displayRun(id) {
   const version = ++openVersion;
   session.screen = 'critique';
   try {
     const run = await readRun(id);
     if (version !== openVersion) return;
     clearActions();
-    session.run = run;
+    // The folder and PNG names survive a replacement. Give this loaded snapshot its own
+    // asset URLs, without invalidating them on layout, outbox, or screen changes.
+    session.run = { ...run, assetVersion: `${Date.now()}-${version}` };
     session.newPage = false;
     session.error = null;
     session.errorNeedsSettings = false;
@@ -222,8 +230,11 @@ export async function openRun(id) {
   }
 }
 
-async function performRun({ pageUrl, runName }, { remember }) {
-  if (session.running || session.queueBusy || session.pendingCandidate) return;
+async function performRun({ pageUrl, runName }, { remember, replaceRunId = null, replaceOutboxRevision = null }) {
+  if (session.running || session.queueBusy || session.pendingCandidate || session.syncPrompt || session.transitionBusy)
+    return;
+  session.running = true;
+  ++openVersion; // An earlier in-flight open must not restore a pre-sync snapshot.
   session.error = null;
   session.errorNeedsSettings = false;
   session.urlError = null;
@@ -232,44 +243,53 @@ async function performRun({ pageUrl, runName }, { remember }) {
   session.log = [];
   session.step = null;
 
-  let settings;
   try {
-    settings = await loadSettings();
-  } catch (error) {
-    session.error = `Could not read settings: ${error}`;
-    return;
-  }
-  const url = pageUrl.trim();
-  if (!url) session.urlError = 'The Figma page URL is missing. Enter it above.';
-  if (!settings.token.trim()) {
-    session.error = 'The Figma token is missing. Add it in Settings.';
-    session.errorNeedsSettings = true;
-  }
-  if (session.urlError || session.error) return;
-
-  if (remember) {
+    let settings;
     try {
-      await rememberPage(url);
-    } catch {
-      // Not remembering the page must not stop the run.
+      settings = await loadSettings();
+    } catch (error) {
+      session.error = `Could not read settings: ${error}`;
+      return;
     }
-  }
+    const url = pageUrl.trim();
+    if (!url) session.urlError = 'The Figma page URL is missing. Enter it above.';
+    if (!settings.token.trim()) {
+      session.error = 'The Figma token is missing. Add it in Settings.';
+      session.errorNeedsSettings = true;
+    }
+    if (session.urlError || session.error) return;
 
-  session.running = true;
-  try {
-    const outcome = await startRun({ ...settings, pageUrl: url, runName: runName.trim() }, (event) => {
+    if (remember) {
+      try {
+        await rememberPage(url);
+      } catch {
+        // Not remembering the page must not stop the run.
+      }
+    }
+
+    const runSettings = { ...settings, pageUrl: url, runName: runName.trim(), replaceRunId };
+    if (replaceRunId) runSettings.replaceOutboxRevision = replaceOutboxRevision;
+    const outcome = await startRun(runSettings, (event) => {
       if (event.kind === 'step') session.step = event.step;
       else session.log.push(event.line);
     });
     if (outcome?.kind === 'completed' && outcome.runId) {
-      await openRun(outcome.runId);
+      if (replaceRunId && session.run?.id === replaceRunId) {
+        // The swap has committed. Even if reloading fails, the old outbox no longer exists.
+        clearActions();
+        session.run = null;
+      }
+      await displayRun(outcome.runId);
+      if (outcome.cleanupWarning) session.notice = outcome.cleanupWarning;
       await updateProjects(outcome.runId);
       refreshNavigation();
     } else if (outcome?.kind === 'partialCandidate' && outcome.candidateId && outcome.summary) {
       session.pendingCandidate = {
         candidateId: outcome.candidateId,
         summary: outcome.summary,
+        ...(!remember && { fromSync: true, replaceRunId }),
       };
+      session.screen = 'critique';
     } else {
       throw new Error('The run returned an unsupported outcome.');
     }
@@ -296,7 +316,7 @@ export async function savePartialExport() {
       else session.log.push(event.line);
     });
     session.pendingCandidate = null;
-    await openRun(id);
+    await displayRun(id);
     await updateProjects(id);
     refreshNavigation();
   } catch (error) {
@@ -332,27 +352,106 @@ export async function discardPartialExport() {
 export const getCritique = () => performRun(session.draft, { remember: true });
 
 /** Fetches again the page the displayed run came from, leaving the form and remembered page alone. */
-export async function syncRun() {
-  if (!(await finishLocalChanges())) return;
+export function syncRun() {
   const source = session.run?.source;
-  if (!source) {
+  if (!source?.pageUrl?.trim()) {
     session.error = 'This run has no recorded page. Use New page to fetch a page.';
     session.errorNeedsSettings = false;
     return;
   }
-  await performRun(source, { remember: false });
+  return checkSync(source, false);
 }
 
 /** Pulls a project's linked page again from the URL and run name recorded in the link. */
-export async function pullLinkedPage({ pageUrl, runName }) {
-  if (session.running || session.queueBusy || session.pendingCandidate) return;
-  await navigateTo('critique');
-  if (session.screen !== 'critique') return;
-  await performRun({ pageUrl, runName }, { remember: false });
+export const pullLinkedPage = (link) => checkSync(link, true);
+
+export function cancelSync() {
+  session.syncPrompt = null;
+}
+
+export function confirmSync() {
+  const prompt = session.syncPrompt;
+  if (!prompt) return;
+  cancelSync();
+  return checkSync(prompt, prompt.fromProject, prompt);
+}
+
+// Hold the local edit transition through the authoritative reads. Never interpret a failed
+// lookup as "no run" or a failed outbox read as "no updates".
+async function checkSync({ pageUrl, runName }, fromProject, approved = null) {
+  if (
+    session.running ||
+    session.queueBusy ||
+    session.pendingCandidate ||
+    session.syncPrompt ||
+    session.review ||
+    session.transitionBusy
+  )
+    return;
+  const displayed = session.run;
+  const projectPath = session.projectPath;
+  const screen = session.screen;
+  const version = openVersion;
+  const stillCurrent = () =>
+    session.run === displayed &&
+    session.screen === screen &&
+    openVersion === version &&
+    (!fromProject || session.projectPath === projectPath);
+  let replaceRunId;
+  let replaceOutboxRevision;
+  session.transitionBusy = true;
+  try {
+    if (!(await drainLocalChanges())) return session.error;
+    if (!stillCurrent()) return;
+    replaceRunId = fromProject
+      ? ((await listPages()).find((page) => page.pageUrl === pageUrl && page.runName === runName)?.newestRunId ?? null)
+      : displayed?.id;
+    if (!stillCurrent()) return;
+    if (approved && (replaceRunId !== approved.replaceRunId || (fromProject && approved.projectPath !== projectPath))) {
+      throw new Error('The run to replace changed. Sync again to review it.');
+    }
+    if (replaceRunId) {
+      const { revision, actions } = await readOutbox(replaceRunId);
+      if (!stillCurrent()) return;
+      // Unlike the Send button, include uncertain and interrupted in-flight actions.
+      const count = actions.filter((action) => !['confirmed', 'alreadyDone'].includes(action.status)).length;
+      const snapshot = JSON.stringify(actions);
+      if (approved && (revision !== approved.revision || snapshot !== approved.snapshot)) {
+        throw new Error('The local queue changed. Sync again to review it.');
+      }
+      if (count && !approved) {
+        session.syncPrompt = {
+          pageUrl,
+          runName,
+          replaceRunId,
+          revision,
+          snapshot,
+          count,
+          hasSent: actions.some((action) => action.status === 'confirmed'),
+          fromProject,
+          projectPath,
+        };
+        return;
+      }
+      replaceOutboxRevision = revision;
+    }
+  } catch (error) {
+    if (!stillCurrent()) return;
+    const message = `Could not sync this page: ${error}`;
+    if (!fromProject) {
+      session.error = message;
+      session.errorNeedsSettings = false;
+    }
+    return message;
+  } finally {
+    session.transitionBusy = false;
+  }
+  session.screen = 'critique';
+  await performRun({ pageUrl, runName }, { remember: false, replaceRunId, replaceOutboxRevision });
 }
 
 export async function startNewPage() {
-  if (session.pendingCandidate) return;
+  if (session.pendingCandidate || session.syncPrompt || session.transitionBusy) return;
   if ((session.queueBusy || session.replyDrafts.some(needsDraftSave)) && !(await finishLocalChanges())) return;
   session.review = null;
   session.newPage = true;
@@ -372,7 +471,7 @@ export function backToCritique() {
 
 /** Each removal returns an error message, or null when it succeeded. */
 export async function removeRun(id) {
-  if (session.running || session.queueBusy || session.pendingCandidate)
+  if (session.running || session.queueBusy || session.pendingCandidate || session.syncPrompt || session.transitionBusy)
     return 'A run is in progress. Try again when it has finished.';
   try {
     await deleteRun(id);
@@ -390,7 +489,7 @@ export async function removeRun(id) {
 }
 
 export async function removeAllRuns() {
-  if (session.running || session.queueBusy || session.pendingCandidate)
+  if (session.running || session.queueBusy || session.pendingCandidate || session.syncPrompt || session.transitionBusy)
     return 'A run is in progress. Try again when it has finished.';
   try {
     await deleteAllRuns();
@@ -439,7 +538,15 @@ export function readyUpdateCount(outbox, drafts) {
 
 function changeQueue(command, ...args) {
   const id = session.run?.id;
-  if (session.running || session.pendingCandidate || session.review || !id || !session.outbox || session.actionsError)
+  if (
+    session.running ||
+    session.pendingCandidate ||
+    session.review ||
+    session.syncPrompt ||
+    !id ||
+    !session.outbox ||
+    session.actionsError
+  )
     return Promise.resolve(false);
   queuedOperations++;
   session.queueBusy = true;
@@ -494,6 +601,7 @@ export function openReplyEditor(rootId) {
     !session.unlocked ||
     session.running ||
     session.pendingCandidate ||
+    session.syncPrompt ||
     session.review ||
     session.transitionBusy ||
     !session.threadInfo?.threads.some((thread) => thread.rootId === rootId)
@@ -514,7 +622,16 @@ export function openReplyEditor(rootId) {
 
 export function updateDraft(key, text) {
   const draft = session.replyDrafts.find((item) => item.key === key);
-  if (!draft || draft.discarding || !session.unlocked || session.review || session.transitionBusy) return;
+  if (
+    !draft ||
+    draft.discarding ||
+    !session.unlocked ||
+    session.running ||
+    session.syncPrompt ||
+    session.review ||
+    session.transitionBusy
+  )
+    return;
   draft.text = text;
   clearTimeout(draftTimer);
   draftTimer = setTimeout(() => {
@@ -626,6 +743,7 @@ export async function discardDraft(key) {
     draft.discarding ||
     session.running ||
     session.pendingCandidate ||
+    session.syncPrompt ||
     session.review ||
     session.transitionBusy
   )
@@ -646,13 +764,17 @@ export async function retryDraftSave() {
   return flushDrafts();
 }
 
+async function drainLocalChanges() {
+  const saved = await flushDrafts();
+  await queueTail;
+  return saved;
+}
+
 export async function finishLocalChanges() {
   if (session.transitionBusy) return false;
   session.transitionBusy = true;
   try {
-    const saved = await flushDrafts();
-    await queueTail;
-    return saved;
+    return await drainLocalChanges();
   } finally {
     session.transitionBusy = false;
   }
@@ -678,7 +800,7 @@ export function unlockCritique() {
 }
 
 export async function navigateTo(screen) {
-  if (session.pendingCandidate) return;
+  if (session.pendingCandidate || session.syncPrompt || session.transitionBusy) return;
   if (screen !== session.screen && !(await finishLocalChanges())) return;
   session.screen = screen;
 }
@@ -726,6 +848,7 @@ export async function reviewPush() {
   if (
     session.running ||
     session.pendingCandidate ||
+    session.syncPrompt ||
     session.review ||
     !session.unlocked ||
     !session.run ||

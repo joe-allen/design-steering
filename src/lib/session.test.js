@@ -11,6 +11,7 @@ vi.mock('./api.js', () => ({
   savePartialExport: vi.fn(),
   discardPartialExport: vi.fn(),
   listRuns: vi.fn(),
+  listPages: vi.fn(),
   readRun: vi.fn(),
   readThreads: vi.fn(),
   readOutbox: vi.fn(),
@@ -34,6 +35,8 @@ const {
   refreshNavigation,
   getCritique,
   syncRun,
+  cancelSync,
+  confirmSync,
   savePartialExport,
   discardPartialExport,
   startNewPage,
@@ -43,7 +46,6 @@ const {
   removeAllRuns,
   toggleCritiqueLayout,
   unlockCritique,
-  lockCritique,
   openReplyEditor,
   updateDraft,
   reviewPush,
@@ -54,6 +56,7 @@ const {
 const PAGE_A = 'https://www.figma.com/design/A/file?node-id=1-1';
 const PAGE_B = 'https://www.figma.com/design/B/file?node-id=2-2';
 const completed = (runId) => ({ kind: 'completed', runId });
+const emptyBox = { version: 1, revision: 0, actions: [] };
 const partial = {
   kind: 'partialCandidate',
   candidateId: 'candidate-1',
@@ -77,10 +80,13 @@ beforeEach(() => {
   disk.set('token', 'figd_secret');
   vi.mocked(loadStore).mockReset().mockImplementation(fakeLoad);
   for (const fn of Object.values(api)) fn.mockReset();
+  api.readOutbox.mockResolvedValue(emptyBox);
+  api.listPages.mockResolvedValue([]);
   Object.assign(session, {
     screen: 'critique',
     run: null,
     pendingCandidate: null,
+    syncPrompt: null,
     newPage: false,
     draft: { pageUrl: '', runName: '' },
     running: false,
@@ -223,8 +229,8 @@ describe('critique layout preference', () => {
     await openRun('home-design-critique');
     startNewPage();
     backToCritique();
-    api.startRun.mockResolvedValue(completed('home-design-critique-1'));
-    api.readRun.mockResolvedValueOnce(runFor('home-design-critique-1', source));
+    api.startRun.mockResolvedValue(completed('home-design-critique'));
+    api.readRun.mockResolvedValueOnce(runFor('home-design-critique', source));
 
     await syncRun();
     await removeAllRuns();
@@ -331,18 +337,23 @@ describe('Sync comments', () => {
     disk.set('pageUrl', PAGE_B);
     session.draft.pageUrl = PAGE_B;
     session.run = runFor('a-design-critique', { pageUrl: PAGE_A, runName: 'a' });
-    api.startRun.mockResolvedValue(completed('a-design-critique-1'));
-    api.readRun.mockResolvedValue(runFor('a-design-critique-1', { pageUrl: PAGE_A, runName: 'a' }));
+    api.startRun.mockResolvedValue(completed('a-design-critique'));
+    api.readRun.mockResolvedValue({ ...session.run, markdown: 'Refreshed critique' });
 
     await syncRun();
 
-    expect(api.startRun.mock.calls[0][0]).toMatchObject({ pageUrl: PAGE_A, runName: 'a' });
-    expect(session.run.id).toBe('a-design-critique-1');
+    expect(api.startRun.mock.calls[0][0]).toMatchObject({
+      pageUrl: PAGE_A,
+      runName: 'a',
+      replaceRunId: 'a-design-critique',
+      replaceOutboxRevision: 0,
+    });
+    expect(session.run).toMatchObject({ id: 'a-design-critique', markdown: 'Refreshed critique' });
     expect(disk.get('pageUrl')).toBe(PAGE_B);
     expect(session.draft.pageUrl).toBe(PAGE_B);
   });
 
-  test('Sync can save a staged candidate without replacing the prior run until accepted', async () => {
+  test('a partial Sync keeps the prior run and accepts the candidate as a new run', async () => {
     const source = { pageUrl: PAGE_A, runName: 'home' };
     session.run = runFor('home-design-critique', source);
     api.startRun.mockResolvedValue(partial);
@@ -355,6 +366,7 @@ describe('Sync comments', () => {
 
     expect(session.run.id).toBe('home-design-critique');
     expect(session.pendingCandidate.summary.confirmedThreads).toBe(2);
+    expect(session.pendingCandidate).toMatchObject({ fromSync: true, replaceRunId: session.run.id });
     await savePartialExport();
 
     expect(session.run.id).toBe('home-design-critique-1');
@@ -372,6 +384,20 @@ describe('Sync comments', () => {
     expect(api.discardPartialExport).toHaveBeenCalledWith('candidate-1');
     expect(session.run.id).toBe('home-design-critique');
     expect(session.pendingCandidate).toBeNull();
+  });
+
+  test('a legacy run can sync when it has a readable source and a verified empty outbox', async () => {
+    const id = 'legacy-design-critique';
+    api.readRun.mockResolvedValue(runFor(id, { pageUrl: PAGE_A, runName: 'legacy' }));
+    api.readThreads.mockRejectedValueOnce('Legacy snapshot lacks push metadata').mockResolvedValue({ threads: [] });
+    await openRun(id);
+    expect(session.actionsError).toContain('Legacy snapshot');
+    expect(session.outbox).toBeNull();
+    api.startRun.mockResolvedValue(completed(id));
+    await syncRun();
+    expect(api.startRun.mock.calls[0][0].replaceRunId).toBe(id);
+    expect(session.outbox).toEqual(emptyBox);
+    expect(session.actionsError).toBeNull();
   });
 
   test('a run without a source starts nothing and says to use New page', async () => {
@@ -455,66 +481,111 @@ describe('removing runs', () => {
       actions: [{ id: 'action-1', rootId: 'root', kind: 'reply', status: 'pending', text: 'Keep this draft' }],
     };
 
-    test('sync creates a fresh run without copying actions; reopening Critiques restores the earlier outbox', async () => {
-      const oldId = 'home-design-critique';
-      const newId = 'home-design-critique-1';
-      const source = { pageUrl: PAGE_A, runName: 'home' };
-      const boxes = { [oldId]: pending, [newId]: { version: 1, revision: 0, actions: [] } };
+    const source = { pageUrl: PAGE_A, runName: 'home' };
+    const id = 'home-design-critique';
+
+    async function openQueued(box = pending) {
       api.readRun.mockImplementation(async (id) => runFor(id, source));
       api.readThreads.mockResolvedValue(info);
-      api.readOutbox.mockImplementation(async (id) => structuredClone(boxes[id]));
-      api.startRun.mockResolvedValue(completed(newId));
+      api.readOutbox.mockResolvedValue(box);
+      await openRun(id);
+    }
 
-      await openRun(oldId);
-      expect(session.outbox.actions[0].text).toBe('Keep this draft');
-      await syncRun();
-      expect(session.run.id).toBe(newId);
-      expect(session.outbox.actions).toEqual([]);
-      expect(boxes[oldId]).toEqual(pending);
-      expect(api.pushRun).not.toHaveBeenCalled();
-
-      session.screen = 'critiques';
-      await openRun(oldId);
-      expect(session.run.id).toBe(oldId);
-      expect(session.outbox.actions[0].text).toBe('Keep this draft');
-    });
-
-    test('an inline draft survives relock, sync, and reopening the original run', async () => {
-      const oldId = 'home-design-critique';
-      const newId = 'home-design-critique-1';
-      const source = { pageUrl: PAGE_A, runName: 'home' };
-      const boxes = {
-        [oldId]: { version: 1, revision: 0, actions: [] },
-        [newId]: { version: 1, revision: 0, actions: [] },
-      };
-      api.readRun.mockImplementation(async (id) => runFor(id, source));
-      api.readThreads.mockResolvedValue(info);
-      api.readOutbox.mockImplementation(async (id) => structuredClone(boxes[id]));
-      api.queueReply.mockImplementation(async (id, revision, rootId, text) => {
-        expect(revision).toBe(boxes[id].revision);
-        boxes[id] = {
-          version: 1,
-          revision: revision + 1,
-          actions: [{ id: 'action-1', rootId, kind: 'reply', status: 'pending', text }],
-        };
-        return structuredClone(boxes[id]);
-      });
-      api.startRun.mockResolvedValue(completed(newId));
-
-      await openRun(oldId);
+    test('flushes the last keystroke, counts each unsent action once and preserves drafts on cancel and failure', async () => {
+      await openQueued();
       unlockCritique();
       openReplyEditor('root');
-      updateDraft(session.replyDrafts[0].key, 'Saved on the earlier run');
-      await lockCritique();
-      expect(session.unlocked).toBe(false);
-      expect(boxes[oldId].actions[0].text).toBe('Saved on the earlier run');
+      updateDraft(session.replyDrafts[1].key, 'Last keystroke');
+      const saved = {
+        revision: 2,
+        actions: [...pending.actions, { ...pending.actions[0], id: 'action-2', text: 'Last keystroke' }],
+      };
+      api.queueReply.mockImplementation(async () => {
+        api.readOutbox.mockResolvedValue(saved);
+        return saved;
+      });
       await syncRun();
-      expect(session.run.id).toBe(newId);
-      expect(session.outbox.actions).toEqual([]);
-      await openRun(oldId);
-      expect(session.unlocked).toBe(false);
-      expect(session.replyDrafts[0].text).toBe('Saved on the earlier run');
+      expect(api.queueReply).toHaveBeenCalledWith(id, 1, 'root', 'Last keystroke');
+      expect(session.syncPrompt).toMatchObject({ replaceRunId: id, count: 2, hasSent: false });
+      cancelSync();
+      expect(session.syncPrompt).toBeNull();
+      expect(api.startRun).not.toHaveBeenCalled();
+      const drafts = session.replyDrafts.map(({ text }) => text);
+      expect(drafts).toEqual(['Keep this draft', 'Last keystroke']);
+      await syncRun();
+      api.startRun.mockRejectedValue('Could not generate replacement');
+      const original = session.run;
+      await confirmSync();
+      expect(session.error).toContain('Could not generate');
+      expect(session.run).toBe(original);
+      expect(session.outbox).toEqual(saved);
+      expect(session.replyDrafts.map(({ text }) => text)).toEqual(drafts);
       expect(api.pushRun).not.toHaveBeenCalled();
+    });
+
+    test('a failed draft flush does not fetch or discard the text', async () => {
+      await openQueued(emptyBox);
+      unlockCritique();
+      openReplyEditor('root');
+      updateDraft(session.replyDrafts[0].key, 'Still here');
+      api.queueReply.mockRejectedValue('disk full');
+      await syncRun();
+      expect(session.error).toContain('disk full');
+      expect(session.replyDrafts[0].text).toBe('Still here');
+      expect(session.syncPrompt).toBeNull();
+      expect(api.startRun).not.toHaveBeenCalled();
+    });
+
+    test('approving a replacement does not discard its queue when the fetch is partial', async () => {
+      await openQueued();
+      api.startRun.mockResolvedValue(partial);
+      await syncRun();
+      await confirmSync();
+      expect(session.pendingCandidate).toMatchObject({ fromSync: true, replaceRunId: id });
+      expect(session.outbox).toEqual(pending);
+      expect(session.replyDrafts[0].text).toBe('Keep this draft');
+      const partialId = `${id}-1`;
+      api.savePartialExport.mockResolvedValue(partialId);
+      api.readOutbox.mockImplementation(async (runId) => (runId === id ? pending : emptyBox));
+      await savePartialExport();
+      expect(session.run.id).toBe(partialId);
+      expect(session.outbox).toEqual(emptyBox);
+      await openRun(id);
+      expect(session.outbox).toEqual(pending);
+      expect(session.replyDrafts[0].text).toBe('Keep this draft');
+      expect(api.startRun).toHaveBeenCalledOnce();
+      expect(api.pushRun).not.toHaveBeenCalled();
+    });
+
+    test('uncertain, in-flight, rejected and pending all need confirmation; sent history does not count', async () => {
+      const actions = ['uncertain', 'inFlight', 'rejected', 'pending', 'confirmed', 'alreadyDone'].map((status, i) => ({
+        ...pending.actions[0],
+        id: `action-${i + 1}`,
+        status,
+      }));
+      await openQueued({ revision: 6, actions });
+      await syncRun();
+      expect(session.syncPrompt).toMatchObject({ count: 4, hasSent: true });
+      api.readOutbox.mockResolvedValue({ revision: 7, actions });
+      await confirmSync();
+      expect(session.error).toMatch(/queue changed/i);
+      expect(api.startRun).not.toHaveBeenCalled();
+    });
+
+    test('sent history alone syncs directly; an installed replacement never restores stale state on reload error', async () => {
+      await openQueued({ revision: 2, actions: [{ ...pending.actions[0], status: 'confirmed' }] });
+      disk.set('projects', { projects: [{ path: '/code/home' }] });
+      api.startRun.mockResolvedValue({ ...completed(id), cleanupWarning: 'Backup cleanup will retry' });
+      api.readRun.mockRejectedValue('cannot reload');
+      api.updateLinkedProjects.mockResolvedValue([{ path: '/code/home', status: 'updated' }]);
+      await syncRun();
+      expect(api.startRun).toHaveBeenCalledOnce();
+      expect(session.error).toContain('cannot reload');
+      expect(session.notice).toContain('Backup cleanup');
+      expect(session.run).toBeNull();
+      expect(session.outbox).toBeNull();
+      expect(session.replyDrafts).toEqual([]);
+      expect(session.projectUpdates).toEqual([{ path: '/code/home', status: 'updated' }]);
     });
 
     test('a partial access failure keeps confirmed and unsent results on the original run', async () => {
@@ -553,29 +624,28 @@ describe('removing runs', () => {
       expect(api.startRun).not.toHaveBeenCalled();
     });
 
-    test('a read-only token can still sync after a refused push without moving the pending queue', async () => {
-      const oldId = 'home-design-critique';
-      const newId = 'home-design-critique-1';
-      const source = { pageUrl: PAGE_A, runName: 'home' };
-      const boxes = { [oldId]: pending, [newId]: { version: 1, revision: 0, actions: [] } };
-      api.readRun.mockImplementation(async (id) => runFor(id, source));
-      api.readThreads.mockResolvedValue(info);
-      api.readOutbox.mockImplementation(async (id) => structuredClone(boxes[id]));
+    test('a refused push leaves the queue until an explicitly confirmed replacement succeeds', async () => {
+      await openQueued();
       api.pushRun.mockRejectedValue('Figma returned 403. Check the token scope and file access in Settings.');
-      api.startRun.mockResolvedValue(completed(newId));
+      api.startRun.mockImplementation(async () => {
+        api.readOutbox.mockResolvedValue(emptyBox);
+        return completed(id);
+      });
 
-      await openRun(oldId);
       session.unlocked = true;
       await reviewPush();
       await confirmPush();
       expect(session.outbox.actions[0].status).toBe('pending');
       expect(api.startRun).not.toHaveBeenCalled();
       await syncRun();
+      expect(api.startRun).not.toHaveBeenCalled();
+      await confirmSync();
 
       expect(api.startRun.mock.calls[0][0].token).toBe('figd_secret');
-      expect(session.run.id).toBe(newId);
+      expect(session.run.id).toBe(id);
       expect(session.outbox.actions).toEqual([]);
-      expect(boxes[oldId]).toEqual(pending);
+      expect(session.replyDrafts).toEqual([]);
+      expect(api.pushRun).toHaveBeenCalledOnce();
     });
   });
 
@@ -656,7 +726,7 @@ describe('linked projects', () => {
     expect(api.updateLinkedProjects).not.toHaveBeenCalled();
   });
 
-  test('projects whose folder is missing are not reported after a run', async () => {
+  test('projects whose folder is missing are reported along with successful updates', async () => {
     projectsOnDisk();
     session.draft = { pageUrl: PAGE_A, runName: 'home' };
     api.startRun.mockResolvedValue(completed('home-design-critique'));
@@ -666,12 +736,15 @@ describe('linked projects', () => {
       { path: '/code/b', status: 'missing-folder' },
     ]);
     await getCritique();
-    expect(session.projectUpdates).toEqual([{ path: '/code/a', status: 'updated' }]);
+    expect(session.projectUpdates).toEqual([
+      { path: '/code/a', status: 'updated' },
+      { path: '/code/b', status: 'missing-folder' },
+    ]);
 
     api.updateLinkedProjects.mockResolvedValue([{ path: '/code/b', status: 'missing-folder' }]);
     session.draft = { pageUrl: PAGE_A, runName: 'home' };
     await getCritique();
-    expect(session.projectUpdates).toBeNull();
+    expect(session.projectUpdates).toEqual([{ path: '/code/b', status: 'missing-folder' }]);
   });
 
   test('a failed run updates nothing', async () => {
@@ -693,15 +766,89 @@ describe('linked projects', () => {
     expect(session.projectUpdates).toBeNull();
   });
 
-  test('pulling a linked page uses the recorded URL and run name without remembering it', async () => {
+  test('a linked page with no exact match creates a run and updates its copy without remembering the page', async () => {
     session.screen = 'projects';
+    projectsOnDisk();
+    api.listPages.mockResolvedValue([
+      { pageUrl: PAGE_B, runName: 'other', newestRunId: 'other' },
+      { pageUrl: PAGE_A, runName: 'home', newestRunId: 'wrong-page' },
+    ]);
+    api.updateLinkedProjects.mockResolvedValue([{ path: '/code/b', status: 'updated' }]);
     api.startRun.mockResolvedValue(completed('home-design-critique'));
     api.readRun.mockResolvedValue(runFor('home-design-critique', { pageUrl: PAGE_B, runName: 'home' }));
 
     await pullLinkedPage({ pageUrl: PAGE_B, runName: 'home' });
 
     expect(session.screen).toBe('critique');
-    expect(api.startRun.mock.calls[0][0]).toMatchObject({ pageUrl: PAGE_B, runName: 'home' });
+    expect(api.startRun.mock.calls[0][0]).toMatchObject({ pageUrl: PAGE_B, runName: 'home', replaceRunId: null });
+    expect(api.startRun.mock.calls[0][0]).not.toHaveProperty('replaceOutboxRevision');
+    expect(api.updateLinkedProjects).toHaveBeenCalledWith('home-design-critique', ['/code/a', '/code/b']);
     expect(disk.has('pageUrl')).toBe(false);
+  });
+
+  const link = { pageUrl: PAGE_B, runName: 'home' };
+  const target = 'home-design-critique-3';
+  const page = { ...link, newestRunId: target };
+  const uncertain = { revision: 3, actions: [{ id: 'action-1', kind: 'done', status: 'uncertain' }] };
+
+  test('checks the newest linked run, not the displayed queue; cancel stays in the project, confirm updates copies', async () => {
+    projectsOnDisk();
+    session.screen = 'projects';
+    session.run = runFor('other', { pageUrl: PAGE_A, runName: 'home' });
+    api.listPages.mockResolvedValue([page]);
+    api.readOutbox.mockResolvedValue(uncertain);
+    await pullLinkedPage(link);
+    expect(api.readOutbox).toHaveBeenCalledWith(target);
+    expect(session.syncPrompt).toMatchObject({ replaceRunId: target, count: 1, fromProject: true });
+    cancelSync();
+    expect(session.screen).toBe('projects');
+    expect(api.startRun).not.toHaveBeenCalled();
+    expect(api.updateLinkedProjects).not.toHaveBeenCalled();
+    await pullLinkedPage(link);
+    api.startRun.mockImplementation(async () => {
+      api.readOutbox.mockResolvedValue(emptyBox);
+      return { ...completed(target), cleanupWarning: 'Backup cleanup will retry' };
+    });
+    api.readRun.mockResolvedValue(runFor(target, link));
+    api.updateLinkedProjects.mockResolvedValue([{ path: '/code/a', status: 'changed' }]);
+    await Promise.all([confirmSync(), confirmSync()]);
+    expect(api.startRun).toHaveBeenCalledOnce();
+    expect(api.startRun.mock.calls[0][0]).toMatchObject({ ...link, replaceRunId: target, replaceOutboxRevision: 3 });
+    expect(session.run.id).toBe(target);
+    expect(session.notice).toContain('Backup cleanup');
+    expect(session.outbox).toEqual(emptyBox);
+    expect(api.updateLinkedProjects).toHaveBeenCalledWith(target, ['/code/a', '/code/b']);
+    expect(session.projectUpdates[0].status).toBe('changed');
+  });
+
+  test('lookup and outbox errors do not fetch, nor does approval for a now-stale newest run', async () => {
+    session.screen = 'projects';
+    api.listPages.mockRejectedValueOnce('list unavailable').mockResolvedValue([page]);
+    expect(await pullLinkedPage(link)).toContain('list unavailable');
+    api.readOutbox.mockRejectedValueOnce('queue unreadable').mockResolvedValue(uncertain);
+    expect(await pullLinkedPage(link)).toContain('queue unreadable');
+    await pullLinkedPage(link);
+    api.listPages.mockResolvedValue([{ ...page, newestRunId: 'different' }]);
+    expect(await confirmSync()).toContain('run to replace changed');
+    expect(session.syncPrompt).toBeNull();
+    expect(session.screen).toBe('projects');
+    expect(api.startRun).not.toHaveBeenCalled();
+  });
+
+  test('an overlapping sync or a late lookup after leaving the project cannot start a fetch', async () => {
+    session.screen = 'projects';
+    session.projectPath = '/code/a';
+    let finish;
+    api.listPages.mockImplementation(() => new Promise((resolve) => (finish = resolve)));
+    const first = pullLinkedPage(link);
+    await pullLinkedPage(link);
+    await vi.waitFor(() => expect(api.listPages).toHaveBeenCalledOnce());
+    session.projectPath = null;
+    finish([page]);
+    await first;
+    expect(api.readOutbox).not.toHaveBeenCalled();
+    expect(api.startRun).not.toHaveBeenCalled();
+    expect(session.syncPrompt).toBeNull();
+    expect(session.transitionBusy).toBe(false);
   });
 });

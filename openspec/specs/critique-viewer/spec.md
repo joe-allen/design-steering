@@ -246,27 +246,56 @@ The "New page" action SHALL show the page input form in place of the critique an
 - **WHEN** a run started from it fails
 - **THEN** the error is shown, the form keeps what the user entered, and "Back to critique" still returns to the earlier critique
 
-### Requirement: Sync comments
-The "Pull from Figma" action SHALL start a new run for the page the displayed critique came from, using that run's recorded page URL and run name, and SHALL show the new run when it succeeds. If the displayed run has no readable record, it SHALL not start a run and SHALL tell the user to use "New page".
+### Requirement: Sync replaces the displayed run
+The action, labeled "Sync" with the Figma logo beside the word, SHALL fetch the page the displayed critique came from, and on success SHALL replace that run in place and show it. It SHALL NOT add a second entry to the Critiques list. If the fetch is partial, the partial review SHALL apply and accepting it SHALL save a new run rather than replace the displayed one.
 
 #### Scenario: Sync an opened run
 - **GIVEN** a run for page A was opened from the Critiques list and the last page entered on the form was page B
-- **WHEN** the user clicks "Pull from Figma"
-- **THEN** a run starts for page A, not page B, and the new run is displayed when it succeeds
+- **WHEN** the user clicks "Sync"
+- **THEN** page A is fetched, not page B, and the displayed run is replaced by the new contents when it succeeds
 
-#### Scenario: Sync keeps earlier runs
+#### Scenario: Sync replaces rather than adds
 - **WHEN** a sync completes
-- **THEN** the new run is in its own folder, the earlier run is unchanged, and both appear in the Critiques list
+- **THEN** the Critiques list has the same number of entries as before, the entry is the same run, and its content is the newly fetched critique
+
+#### Scenario: Failed sync keeps the run
+- **WHEN** a sync fails
+- **THEN** an error is shown and the displayed run is unchanged
 
 #### Scenario: Run record unreadable
 - **GIVEN** the displayed run's record is missing or unreadable
-- **WHEN** the user clicks "Pull from Figma"
+- **WHEN** the user clicks "Sync"
 - **THEN** no run starts and a message tells the user to use "New page"
 
 #### Scenario: Sync does not change the form
 - **GIVEN** a sync ran for a page other than the last-used one
 - **WHEN** the user later clicks "New page"
 - **THEN** the URL input holds the last page URL entered on the form, not the synced page
+
+### Requirement: Confirm before a sync discards unsent work
+Before a sync fetches anything, the app SHALL check the displayed run for unsent replies, unsaved drafts and unsent queued actions. If any exist, it SHALL state how many will be discarded and offer to replace the run or cancel; otherwise the sync SHALL start without a prompt. Unsent work SHALL be discarded only when the replacement succeeds.
+
+#### Scenario: Unsent work prompts
+- **GIVEN** the displayed run has two queued replies and an unsaved draft
+- **WHEN** the user clicks "Sync"
+- **THEN** a prompt states that three unsent updates will be discarded and offers "Replace" and "Cancel", and nothing is fetched yet
+
+#### Scenario: Cancel
+- **WHEN** the user chooses "Cancel" in the prompt
+- **THEN** no fetch starts and the queued replies and draft are unchanged
+
+#### Scenario: Replace succeeds
+- **WHEN** the user chooses "Replace" and the sync succeeds
+- **THEN** the run is replaced, it has no queued actions or drafts, and nothing was posted to Figma
+
+#### Scenario: Replace fails
+- **WHEN** the user chooses "Replace" and the sync fails
+- **THEN** the run, its queued actions and its drafts are still present
+
+#### Scenario: Nothing unsent
+- **GIVEN** the displayed run has no unsent replies, drafts or queued actions
+- **WHEN** the user clicks "Sync"
+- **THEN** the sync starts without a prompt
 
 ### Requirement: Review a partial export before saving
 The desktop app SHALL offer **Save partial export** and **Discard** for a pending partial fetch or Sync. It SHALL show the number of confirmed threads, the known unreadable layer paths and IDs, and a notice that additional comments might be missing. Neither action SHALL modify Figma.
@@ -374,7 +403,7 @@ A check-mark reaction on the root comment by any Figma user SHALL count as done.
 - **THEN** it shows the done state without the "[Resolved]" label
 
 ### Requirement: Review and confirm a batch
-On an unlocked run, "Save N updates" SHALL replace "Pull from Figma" when there are actions ready to send. It SHALL open a review showing the exact changes including reply text, and a notice that the saved token's account will be used, with a "Figma" link to the destination that opens in the system browser. Only "Send to Figma" SHALL dispatch that reviewed batch.
+On an unlocked run, "Save N updates" SHALL replace "Sync" when there are actions ready to send. It SHALL open a review showing the exact changes including reply text, and a notice that the saved token's account will be used, with a "Figma" link to the destination that opens in the system browser. Only "Send to Figma" SHALL dispatch that reviewed batch.
 
 #### Scenario: Open the destination from the review
 - **GIVEN** the push review is open
@@ -388,12 +417,12 @@ On an unlocked run, "Save N updates" SHALL replace "Pull from Figma" when there 
 
 #### Scenario: No queue to push
 - **WHEN** the displayed run has no actions ready to send
-- **THEN** the toolbar shows "Pull from Figma" instead of a Save action
+- **THEN** the toolbar shows "Sync" instead of a Save action
 
 #### Scenario: Count actions rather than threads or keystrokes
 - **GIVEN** the user drafts a reply and checks Done on the same thread
 - **WHEN** they revise the reply
-- **THEN** the toolbar still shows "Save 2 updates"; clearing the pending mark changes it to "Save 1 update", and discarding the reply restores "Pull from Figma"
+- **THEN** the toolbar still shows "Save 2 updates"; clearing the pending mark changes it to "Save 1 update", and discarding the reply restores "Sync"
 
 ### Requirement: Display delivery results
 The Critique screen SHALL show push progress and retain action-level results on the original run. It SHALL distinguish confirmed, definitely rejected, and uncertain outcomes. It SHALL offer recovery for unsent actions without resending confirmed ones or silently retrying an uncertain action.
@@ -416,7 +445,7 @@ The Critique screen SHALL show push progress and retain action-level results on 
 - **THEN** the app shows push progress and prevents concurrent pushes, fetches, edits of the outbox, or deletion of the runs
 
 ### Requirement: Keep push and sync separate
-Pushing SHALL NOT start a refresh run or write back into the generated critique. "Pull from Figma" SHALL only fetch and SHALL leave the original run and its outbox intact.
+Pushing SHALL NOT start a refresh run or write back into the generated critique. "Sync" SHALL only fetch, and SHALL NOT post anything to Figma.
 
 #### Scenario: Revisit local actions
 - **GIVEN** there are queued or sent actions on a run
@@ -425,8 +454,8 @@ Pushing SHALL NOT start a refresh run or write back into the generated critique.
 
 #### Scenario: Fetch while there are still pending actions
 - **GIVEN** the user has locked the displayed run with actions still pending
-- **WHEN** the user uses "Pull from Figma" and it succeeds
-- **THEN** a fresh run is shown with no copied pending actions, nothing is posted, and the pending actions remain available on the earlier run in the Critiques list
+- **WHEN** the user confirms the sync prompt and it succeeds
+- **THEN** the replaced run shows no pending actions and nothing is posted
 
 ### Requirement: Pin overlay on frame images
 The Critique screen SHALL show each frame image as the run's clean PNG with its numbered pin circles drawn over it from the run's pin data. Each circle SHALL have the same colour, white outline, number and centre as the circle in the image with pins drawn in, and the same size relative to the image, except that it SHALL never be shown smaller than 32px across (outline included). The full-size image viewer SHALL show the same circles.

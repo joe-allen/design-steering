@@ -31,5 +31,6 @@ The outbox (`outbox.json`) lives inside the run folder and its actions must refe
 
 - **Losing sent-action history:** the replaced run no longer shows what was already sent. Accepted by the "replace" choice; the prompt only counts unsent work, so this is called out in the dialog text ("sent history is cleared too" only when the outbox has sent actions).
 - **Crash during the swap:** between the two renames the run id briefly has no folder. Startup recovery restores a `.backup-*` folder if its target is missing, and removes it otherwise.
+- **Backup cleanup after installation:** installing the new folder commits the sync. If backup cleanup fails, keep the installed run, show a cleanup warning, and retry cleanup at startup. Never roll back from a potentially half-deleted backup.
 - **Same-name collisions:** a user-visible id stays the same even if the Figma page was renamed, so the folder name can drift from the page title. Accepted; the title is read from `source.json`.
 - **Behavior change:** users who relied on keeping earlier syncs lose that; the spec change is marked breaking in the proposal.

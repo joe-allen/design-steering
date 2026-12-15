@@ -31,6 +31,7 @@ const { openUrl } = await import('@tauri-apps/plugin-opener');
 const {
   copyRun,
   deleteRun,
+  listRuns,
   readRun,
   startRun,
   savePartialExport,
@@ -46,6 +47,7 @@ const {
 } = await import('../lib/api.js');
 const { initSession, openRun, session, removeRun } = await import('../lib/session.svelte.js');
 const { default: CritiqueScreen } = await import('./CritiqueScreen.svelte');
+const { default: Critiques } = await import('./Critiques.svelte');
 const { applyLanguage, selectLanguage } = await import('../lib/locale.svelte.js');
 
 const PAGE_A = 'https://www.figma.com/design/A/f?node-id=1-1';
@@ -75,6 +77,7 @@ function resetSession() {
     screen: 'critique',
     run: null,
     pendingCandidate: null,
+    syncPrompt: null,
     newPage: false,
     draft: { pageUrl: '', runName: '' },
     running: false,
@@ -122,6 +125,8 @@ beforeEach(() => {
     openUrl,
   ])
     vi.mocked(fn).mockReset();
+  vi.mocked(readOutbox).mockResolvedValue({ revision: 0, actions: [] });
+  vi.mocked(listRuns).mockReset().mockResolvedValue([]);
   resetSession();
 });
 
@@ -145,7 +150,7 @@ describe('page input form', () => {
     expect(nameInput().value).toBe('');
     expect(button('Get critique')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Back to critique' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Pull from Figma' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sync' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Two-column layout' })).toBeNull();
   });
 
@@ -206,7 +211,7 @@ describe('page input form', () => {
     finish(completed('home-design-critique'));
     await screen.findByRole('heading', { name: 'Design critique' });
     expect(screen.getByText(/Comment in home-design-critique \[Resolved\]/)).toBeTruthy();
-    expect(button('Pull from Figma')).toBeTruthy();
+    expect(button('Sync')).toBeTruthy();
     expect(button('Download markdown')).toBeTruthy();
     expect(button('New page')).toBeTruthy();
     expect(screen.queryByText(/figd_secret/)).toBeNull();
@@ -244,10 +249,11 @@ describe('page input form', () => {
     vi.mocked(discardPartialExport).mockResolvedValue(undefined);
     render(CritiqueScreen);
 
-    await userEvent.click(button('Pull from Figma'));
+    await userEvent.click(button('Sync'));
 
     expect(await screen.findByRole('heading', { name: 'Review partial export' })).toBeTruthy();
-    expect(button('Pull from Figma').disabled).toBe(true);
+    expect(screen.getByText(/The existing run was kept.*creates a new run/)).toBeTruthy();
+    expect(button('Sync').disabled).toBe(true);
     expect(button('New page').disabled).toBe(true);
     expect(button('Unlock critique').disabled).toBe(true);
     expect(screen.getByText(/Comment in home-design-critique/)).toBeTruthy();
@@ -257,7 +263,7 @@ describe('page input form', () => {
     expect(discardPartialExport).toHaveBeenCalledWith('candidate-1');
     expect(screen.queryByRole('heading', { name: 'Review partial export' })).toBeNull();
     expect(screen.getByText(/Comment in home-design-critique/)).toBeTruthy();
-    expect(button('Pull from Figma').disabled).toBe(false);
+    expect(button('Sync').disabled).toBe(false);
   });
 
   test('a failed run shows the error, no critique, and keeps what was typed', async () => {
@@ -297,9 +303,8 @@ describe('page input form', () => {
 });
 
 describe('critique layout', () => {
-  test('a reopened partial run keeps its warning in both layouts and after a complete Sync', async () => {
+  test('a reopened partial run keeps its warning in both layouts until a complete Sync replaces it', async () => {
     const oldId = 'home-design-critique';
-    const newId = 'home-design-critique-1';
     const partialRun = {
       ...makeRun(oldId, PAGE_A),
       markdown: '# Recovered critique\n\n## Partial export\n\nAdditional comments may be missing.',
@@ -307,13 +312,13 @@ describe('critique layout', () => {
       partialReport: { version: 1, confirmedThreads: 2, recoveryRequests: 4, unreadable: [], unexamined: [] },
     };
     const completeRun = {
-      ...makeRun(newId, PAGE_A),
+      ...makeRun(oldId, PAGE_A),
       markdown: '# Recovered critique\n\nThe repaired page was scanned completely.',
     };
-    vi.mocked(readRun).mockImplementation(async (id) => (id === oldId ? partialRun : completeRun));
+    vi.mocked(readRun).mockResolvedValueOnce(partialRun).mockResolvedValue(completeRun);
     vi.mocked(readThreads).mockResolvedValue({ threads: [] });
     vi.mocked(readOutbox).mockResolvedValue({ actions: [] });
-    vi.mocked(startRun).mockResolvedValue(completed(newId));
+    vi.mocked(startRun).mockResolvedValue(completed(oldId));
 
     await initSession();
     render(CritiqueScreen);
@@ -327,17 +332,17 @@ describe('critique layout', () => {
     expect(screen.getByText('Partial export', { selector: 'p.partial-label' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Partial export' })).toBeTruthy();
 
-    await userEvent.click(button('Pull from Figma'));
-    await screen.findByRole('heading', { name: 'Recovered critique' });
-    expect(session.run.id).toBe(newId);
+    await userEvent.click(button('Sync'));
+    await screen.findByText('The repaired page was scanned completely.');
+    expect(session.run.id).toBe(oldId);
     expect(session.run.partial).toBe(false);
     expect(screen.queryByText('Partial export', { selector: 'p.partial-label' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Partial export' })).toBeNull();
 
     await openRun(oldId);
-    expect(session.run.partial).toBe(true);
-    expect(screen.getByText('Partial export', { selector: 'p.partial-label' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Partial export' })).toBeTruthy();
+    expect(session.run.partial).toBe(false);
+    expect(screen.queryByText('Partial export', { selector: 'p.partial-label' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Partial export' })).toBeNull();
     expect(pushRun).not.toHaveBeenCalled();
   });
 
@@ -382,6 +387,30 @@ describe('critique layout', () => {
 });
 
 describe('image viewer', () => {
+  test('a same-id Sync changes the frame URL even with identical markdown, but rerenders reuse it', async () => {
+    const snapshot = { ...RUN, markdown: '![Home](./screens/home.png)' };
+    vi.mocked(readRun).mockResolvedValue(snapshot);
+    vi.mocked(readThreads).mockResolvedValue({ threads: [] });
+    vi.mocked(startRun).mockResolvedValue(completed(RUN.id));
+    session.critiqueLayoutReady = true;
+    await openRun(RUN.id);
+    render(CritiqueScreen);
+    const frameUrl = () => within(button('View Home full size')).getByRole('img').src;
+    const before = frameUrl();
+    await userEvent.click(button('Two-column layout'));
+    expect(frameUrl()).toBe(before);
+
+    await userEvent.click(button('Sync'));
+    await waitFor(() => expect(frameUrl()).not.toBe(before));
+    const after = frameUrl();
+    expect(new URL(after).pathname).toBe(new URL(before).pathname);
+    expect(new URL(after).searchParams.get('snapshot')).toBeTruthy();
+    await userEvent.click(button('Two-column layout'));
+    expect(frameUrl()).toBe(after);
+    await userEvent.click(button('View Home full size'));
+    expect(within(screen.getByRole('dialog', { name: 'Home' })).getByRole('img').src).toBe(after);
+  });
+
   test.each(['click', 'cancel'])('closing via %s resumes tab order at the clicked image', async (dismiss) => {
     session.run = {
       ...RUN,
@@ -454,17 +483,34 @@ describe('toolbar and New page', () => {
     print.mockRestore();
   });
 
-  test("Pull from Figma fetches the displayed run's own page", async () => {
-    session.run = RUN;
+  test("Sync refreshes the opened entry's own page without growing the Critiques list", async () => {
     session.draft.pageUrl = PAGE_B;
-    vi.mocked(startRun).mockResolvedValue(completed('home-design-critique-1'));
-    vi.mocked(readRun).mockResolvedValue(makeRun('home-design-critique-1', PAGE_A));
-    render(CritiqueScreen);
-
-    await userEvent.click(button('Pull from Figma'));
-
-    await screen.findByText(/Comment in home-design-critique-1/);
-    expect(vi.mocked(startRun).mock.calls[0][0]).toMatchObject({ pageUrl: PAGE_A, runName: 'home' });
+    const runs = new Map([[RUN.id, RUN]]);
+    vi.mocked(listRuns).mockImplementation(async () => [...runs.keys()].map((id) => ({ id, name: id, modifiedMs: 1 })));
+    vi.mocked(readRun).mockImplementation(async (id) => runs.get(id));
+    vi.mocked(startRun).mockImplementation(async ({ replaceRunId }) => {
+      const id = replaceRunId ?? `${RUN.id}-1`;
+      runs.set(id, { ...RUN, id, markdown: '# Updated critique' });
+      return { ...completed(id), cleanupWarning: 'Backup cleanup will retry at startup.' };
+    });
+    const list = render(Critiques);
+    await userEvent.click(await screen.findByRole('button', { name: /^home-design-critique / }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    await list.unmount();
+    const view = render(CritiqueScreen);
+    expect(button('Sync').querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    await userEvent.click(button('Sync'));
+    await screen.findByRole('heading', { name: 'Updated critique' });
+    expect(screen.getByText('Backup cleanup will retry at startup.')).toBeTruthy();
+    expect(vi.mocked(startRun).mock.calls[0][0]).toMatchObject({
+      pageUrl: PAGE_A,
+      runName: 'home',
+      replaceRunId: RUN.id,
+    });
+    await view.unmount();
+    render(Critiques);
+    await screen.findByRole('button', { name: /^home-design-critique / });
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
   test('while a sync is in progress no run action is available, and the critique returns when it ends', async () => {
@@ -474,26 +520,26 @@ describe('toolbar and New page', () => {
       onEvent({ kind: 'step', step: 'generate' });
       return new Promise((resolve) => (finish = resolve));
     });
-    vi.mocked(readRun).mockResolvedValue(makeRun('home-design-critique-1', PAGE_A));
+    vi.mocked(readRun).mockResolvedValue({ ...RUN, markdown: '# Refreshed' });
     render(CritiqueScreen);
 
-    await userEvent.click(button('Pull from Figma'));
+    await userEvent.click(button('Sync'));
 
     expect((await screen.findByRole('status')).textContent).toContain('Generating the critique');
-    for (const name of ['Get critique', 'Pull from Figma', 'New page', 'Download markdown', 'Back to critique']) {
+    for (const name of ['Get critique', 'Sync', 'New page', 'Download markdown', 'Back to critique']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
 
-    finish(completed('home-design-critique-1'));
-    await screen.findByText(/Comment in home-design-critique-1/);
-    expect(button('Pull from Figma')).toBeTruthy();
+    finish(completed(RUN.id));
+    await screen.findByRole('heading', { name: 'Refreshed' });
+    expect(button('Sync')).toBeTruthy();
     expect(button('New page')).toBeTruthy();
   });
 
   test('Sync on a run with no recorded page says to use New page', async () => {
     session.run = makeRun('old-design-critique', null);
     render(CritiqueScreen);
-    await userEvent.click(button('Pull from Figma'));
+    await userEvent.click(button('Sync'));
     expect((await screen.findByRole('alert')).textContent).toContain('Use New page');
     expect(startRun).not.toHaveBeenCalled();
   });
@@ -507,14 +553,14 @@ describe('toolbar and New page', () => {
     expect(urlInput().value).toBe(PAGE_B);
     expect(nameInput().value).toBe('');
     expect(button('Back to critique')).toBeTruthy();
-    for (const name of ['New page', 'Pull from Figma', 'Download markdown']) {
+    for (const name of ['New page', 'Sync', 'Download markdown']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(screen.queryByText(/Comment in home-design-critique/)).toBeNull();
 
     await userEvent.click(button('Back to critique'));
     expect(screen.getByText(/Comment in home-design-critique/)).toBeTruthy();
-    expect(button('Pull from Figma')).toBeTruthy();
+    expect(button('Sync')).toBeTruthy();
     expect(startRun).not.toHaveBeenCalled();
   });
 
@@ -555,11 +601,11 @@ describe('toolbar and New page', () => {
     session.run = RUN;
     vi.mocked(deleteRun).mockResolvedValue(undefined);
     render(CritiqueScreen);
-    expect(button('Pull from Figma')).toBeTruthy();
+    expect(button('Sync')).toBeTruthy();
 
     await removeRun('home-design-critique');
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Pull from Figma' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Sync' })).toBeNull());
     expect(button('Get critique')).toBeTruthy();
   });
 });
@@ -918,7 +964,7 @@ describe('download', () => {
       await userEvent.click(mark);
       await waitFor(() => expect(button('Save 1 update')).toBeTruthy());
       await userEvent.click(within(row).getByRole('button', { name: 'Discard reply' }));
-      await waitFor(() => expect(button('Pull from Figma')).toBeTruthy());
+      await waitFor(() => expect(button('Sync')).toBeTruthy());
       expect(backend.get().actions).toEqual([]);
       expect(pushRun).not.toHaveBeenCalled();
     });
@@ -991,7 +1037,7 @@ describe('download', () => {
       await userEvent.click(button('Lock critique'));
       await waitFor(expectLocked);
       expect(backend.get().actions[0].text).toBe('Keep the last keystroke');
-      expect(button('Pull from Figma')).toBeTruthy();
+      expect(button('Sync')).toBeTruthy();
       expect(screen.getByText('Keep the last keystroke')).toBeTruthy();
       await userEvent.click(button('Unlock critique'));
       expect(screen.getByLabelText('Reply to pin 1').value).toBe('Keep the last keystroke');
@@ -1181,7 +1227,7 @@ describe('download', () => {
         return new Promise((resolve) => (finish = resolve));
       });
       render(CritiqueScreen);
-      expect(button('Pull from Figma')).toBeTruthy();
+      expect(button('Sync')).toBeTruthy();
       await userEvent.click(button('Unlock critique'));
       await userEvent.click(button('Save 2 updates'));
       let review = await screen.findByRole('dialog', { name: 'Review changes' });
@@ -1204,7 +1250,7 @@ describe('download', () => {
       review = await screen.findByRole('dialog', { name: 'Review changes' });
       await userEvent.click(within(review).getByRole('button', { name: 'Send to Figma' }));
       expect((await screen.findByRole('status')).textContent).toContain('Pushing changes');
-      expect(screen.queryByRole('button', { name: 'Pull from Figma' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Sync' })).toBeNull();
       expect(pushRun).toHaveBeenCalledWith(RUN.id, 2, { token: 'figd_secret', nodePath: '' }, expect.any(Function));
       backend.set({
         version: 1,
@@ -1230,25 +1276,31 @@ describe('download', () => {
       expect(session.run.id).toBe(RUN.id);
     });
 
-    test('relocking exposes pull-only Sync without moving or sending the earlier queue', async () => {
+    test('relocking exposes Sync; cancel keeps the queue, Replace clears it only after installation', async () => {
       const backend = await actionsForRun([
         { id: 'action-1', rootId: 'root-1', kind: 'reply', status: 'pending', text: 'Keep on this run' },
+        { id: 'action-2', rootId: 'root-2', kind: 'done', status: 'confirmed' },
       ]);
-      const newId = 'home-design-critique-1';
-      vi.mocked(startRun).mockResolvedValue(completed(newId));
-      vi.mocked(readRun).mockImplementation(async (id) => (id === newId ? makeRun(newId, PAGE_A) : RUN));
-      vi.mocked(readOutbox).mockImplementation(async (id) =>
-        id === RUN.id ? backend.get() : { version: 1, revision: 0, actions: [] },
-      );
+      vi.mocked(startRun).mockImplementation(async () => {
+        backend.set({ version: 1, revision: 0, actions: [] });
+        return completed(RUN.id);
+      });
       render(CritiqueScreen);
       await userEvent.click(button('Unlock critique'));
       expect(button('Save 1 update')).toBeTruthy();
       await userEvent.click(button('Lock critique'));
-      await waitFor(() => expect(button('Pull from Figma')).toBeTruthy());
-      await userEvent.click(button('Pull from Figma'));
-      await waitFor(() => expect(session.run.id).toBe(newId));
-      expect(session.outbox.actions).toEqual([]);
+      await userEvent.click(button('Sync'));
+      const dialog = await screen.findByRole('dialog', { name: 'Replace critique?' });
+      expect(dialog.textContent).toContain('1 unsent update.');
+      expect(dialog.textContent).toContain('sent history will also be cleared');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(startRun).not.toHaveBeenCalled();
       expect(backend.get().actions[0].text).toBe('Keep on this run');
+      await userEvent.click(button('Sync'));
+      await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Replace' }));
+      await waitFor(() => expect(session.replyDrafts).toEqual([]));
+      expect(session.run.id).toBe(RUN.id);
+      expect(session.outbox.actions).toEqual([]);
       expect(pushRun).not.toHaveBeenCalled();
     });
 
@@ -1350,13 +1402,11 @@ describe('linked project notice', () => {
     session.projectUpdates = [
       { path: '/code/acme-mobile', status: 'updated' },
       { path: '/code/acme-web', status: 'changed' },
-      { path: '/code/gone', status: 'missing-folder' },
     ];
     render(CritiqueScreen);
     const notice = screen.getByRole('status', { name: 'Linked projects' });
     expect(within(notice).getByText('Updated in acme-mobile.')).toBeTruthy();
     expect(within(notice).getByText('Skipped acme-web: its copy was changed')).toBeTruthy();
-    expect(within(notice).getByText('Skipped gone: its folder was not found')).toBeTruthy();
 
     await userEvent.click(within(notice).getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('status', { name: 'Linked projects' })).toBeNull();
@@ -1388,7 +1438,16 @@ describe('interface language', () => {
     for (const comment of comments) expect(screen.getByText(comment, { exact: false })).toBeTruthy();
     expect(disk.get('interfaceLanguage')).toBe('es');
     const options = vi.mocked(startRun).mock.calls[0][0];
-    expect(Object.keys(options).sort()).toEqual(['images', 'links', 'nodePath', 'pageUrl', 'runName', 'token', 'user']);
+    expect(Object.keys(options).sort()).toEqual([
+      'images',
+      'links',
+      'nodePath',
+      'pageUrl',
+      'replaceRunId',
+      'runName',
+      'token',
+      'user',
+    ]);
     expect(Object.values(options)).not.toContain('es');
   });
 });

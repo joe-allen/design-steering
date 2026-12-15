@@ -6,13 +6,17 @@
   import { ButtonGroup, Button, DropdownMenu } from '$lib/components';
   import { MoreHorizontal, ArrowDownToLine, SquarePen, Save, Columns2, Lock, ChevronLeft } from '$lib/icons';
   import LoadingLogo from '../components/LoadingLogo.svelte';
+  import SyncReplaceDialog from '../components/SyncReplaceDialog.svelte';
+  import SyncLabel from '../components/SyncLabel.svelte';
   import { copyRun } from '../lib/api.js';
   import { modal } from '../lib/modal.js';
   import { projectName } from '../lib/projects.js';
   import {
     backToCritique,
     cancelPushReview,
+    cancelSync,
     confirmPush,
+    confirmSync,
     dismissProjectUpdates,
     getCritique,
     lockCritique,
@@ -180,6 +184,12 @@
     {#if session.pendingCandidate}
       <section class="partial-decision" aria-labelledby="partial-decision-heading">
         <h2 id="partial-decision-heading">Review partial export</h2>
+        {#if session.pendingCandidate.fromSync}
+          <p>
+            Sync found a partial export. {session.pendingCandidate.replaceRunId ? 'The existing run was kept. ' : ''}
+            Saving this export creates a new run.
+          </p>
+        {/if}
         <p>
           {session.pendingCandidate.summary.confirmedThreads} confirmed threads. The scan could not check the whole page,
           so additional comments might be missing.
@@ -318,35 +328,7 @@
                   Boolean(session.pendingCandidate)}
                 onclick={syncRun}
               >
-                Pull from <svg
-                  width="440"
-                  height="640"
-                  viewBox="0 0 440 640"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <title>Figma</title>
-                  <path
-                    d="M20 520C20 464.772 64.772 420 120 420H220V520C220 575.228 175.228 620 120 620C64.772 620 20 575.228 20 520Z"
-                    fill="#24CB71"
-                  />
-                  <path
-                    d="M220 20V220H320C375.228 220 420 175.228 420 120C420 64.772 375.228 20 320 20H220Z"
-                    fill="#FF7237"
-                  />
-                  <path
-                    d="M319.167 420C374.395 420 419.167 375.228 419.167 320C419.167 264.772 374.395 220 319.167 220C263.939 220 219.167 264.772 219.167 320C219.167 375.228 263.939 420 319.167 420Z"
-                    fill="#00B6FF"
-                  />
-                  <path
-                    d="M20 120C20 175.228 64.772 220 120 220H220V20H120C64.772 20 20 64.772 20 120Z"
-                    fill="#FF3737"
-                  />
-                  <path
-                    d="M20 320C20 375.228 64.772 420 120 420H220V220H120C64.772 220 20 264.772 20 320Z"
-                    fill="#874FFF"
-                  />
-                </svg>
+                <SyncLabel />
               </Button>
             {/if}
             {#if !session.unlocked}
@@ -394,8 +376,11 @@
           {#key session.run.id}
             <Critique
               markdown={session.run.markdown}
-              runDir={session.run.dir}
-              pins={session.run.pins}
+              renderOptions={{
+                runDir: session.run.dir,
+                pins: session.run.pins,
+                assetVersion: session.run.assetVersion,
+              }}
               layout={session.critiqueLayout}
               threadInfo={session.threadInfo}
               outbox={session.outbox}
@@ -470,6 +455,10 @@
     {/if}
   </div>
 </section>
+
+{#if session.syncPrompt && !session.syncPrompt.fromProject}
+  <SyncReplaceDialog prompt={session.syncPrompt} onreplace={confirmSync} oncancel={cancelSync} />
+{/if}
 
 <style>
   .download {

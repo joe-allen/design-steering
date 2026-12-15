@@ -17,6 +17,12 @@ pub struct AppLock {
 
 impl AppLock {
     pub fn acquire(app_data: &Path) -> Result<Self, String> {
+        Self::try_acquire(app_data)?.ok_or_else(|| {
+            "Another Design Steering instance is busy. Try again when it finishes.".into()
+        })
+    }
+
+    pub fn try_acquire(app_data: &Path) -> Result<Option<Self>, String> {
         fs::create_dir_all(app_data)
             .map_err(|error| format!("Could not create the app data folder: {error}"))?;
         let path = app_data.join("outbox.lock");
@@ -40,10 +46,8 @@ impl AppLock {
             .open(&path)
             .map_err(|error| format!("Could not open the app data lock: {error}"))?;
         match file.try_lock() {
-            Ok(()) => Ok(Self { _file: file }),
-            Err(fs::TryLockError::WouldBlock) => {
-                Err("Another Design Steering instance is busy. Try again when it finishes.".into())
-            }
+            Ok(()) => Ok(Some(Self { _file: file })),
+            Err(fs::TryLockError::WouldBlock) => Ok(None),
             Err(fs::TryLockError::Error(error)) => {
                 Err(format!("Could not acquire the app data lock: {error}"))
             }
@@ -175,7 +179,7 @@ fn source_file_key(source: &RunSource) -> Result<String, String> {
     Ok(key.to_string())
 }
 
-fn comments_file_name(id: &str) -> Result<String, String> {
+pub(crate) fn comments_file_name(id: &str) -> Result<String, String> {
     let name = runs::parse_run_folder(id).ok_or("Invalid run folder.")?;
     let suffix = &id[name.len() + "-design-critique".len()..];
     Ok(format!("{name}-figma-comments{suffix}.json"))
@@ -336,7 +340,7 @@ pub fn check_revision(outbox: &Outbox, reviewed_revision: u64) -> Result<(), Str
     Ok(())
 }
 
-fn load(dir: &Path, info: &ThreadInfo) -> Result<Outbox, String> {
+fn load(dir: &Path) -> Result<Outbox, String> {
     let path = dir.join(OUTBOX_FILE);
     match fs::symlink_metadata(&path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Outbox::default()),
@@ -352,6 +356,10 @@ fn load(dir: &Path, info: &ThreadInfo) -> Result<Outbox, String> {
     if outbox.version != OUTBOX_VERSION {
         return Err("The outbox version is not supported and was not changed.".into());
     }
+    Ok(outbox)
+}
+
+fn validate_actions(outbox: &Outbox, info: &ThreadInfo) -> Result<(), String> {
     let mut ids = HashSet::new();
     let mut done_roots = HashSet::new();
     for action in &outbox.actions {
@@ -373,13 +381,17 @@ fn load(dir: &Path, info: &ThreadInfo) -> Result<Outbox, String> {
             return Err("The outbox is malformed and was not changed.".into());
         }
     }
-    Ok(outbox)
+    Ok(())
 }
 
 pub fn read(runs_dir: &Path, id: &str) -> Result<Outbox, String> {
-    let info = read_thread_info(runs_dir, id)?;
     let dir = resolve_writable_run(runs_dir, id)?;
-    load(&dir, &info)
+    let outbox = load(&dir)?;
+    // A legacy run with no queued actions can sync even if it lacks push metadata.
+    if !outbox.actions.is_empty() {
+        validate_actions(&outbox, &read_thread_info(runs_dir, id)?)?;
+    }
+    Ok(outbox)
 }
 
 fn save(dir: &Path, outbox: &Outbox) -> Result<(), String> {
@@ -425,7 +437,8 @@ fn mutate(
 ) -> Result<Outbox, String> {
     let info = read_thread_info(runs_dir, id)?;
     let dir = resolve_writable_run(runs_dir, id)?;
-    let mut outbox = load(&dir, &info)?;
+    let mut outbox = load(&dir)?;
+    validate_actions(&outbox, &info)?;
     check_revision(&outbox, revision)?;
     let next_revision = outbox
         .revision
@@ -659,6 +672,8 @@ mod tests {
         assert!(read_thread_info(&runs, &id)
             .unwrap_err()
             .contains(FRESH_RUN));
+        assert_eq!(read(&runs, &id).unwrap(), Outbox::default());
+        assert!(queue_reply(&runs, &id, 0, "root", "legacy").is_err());
         assert!(runs::read_run_in(&runs, &id).is_ok());
         runs::write_source(
             &dir,

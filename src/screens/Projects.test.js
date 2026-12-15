@@ -23,6 +23,7 @@ vi.mock('../lib/api.js', () => ({
   readThreads: vi.fn(),
   readOutbox: vi.fn(),
   startRun: vi.fn(),
+  updateLinkedProjects: vi.fn(),
 }));
 
 let focus;
@@ -78,6 +79,7 @@ beforeEach(() => {
   api.listPages.mockResolvedValue([page(HOME), page(CHECKOUT)]);
   api.readProject.mockResolvedValue(folderState());
   api.lintDesign.mockResolvedValue(findings());
+  api.readOutbox.mockResolvedValue({ revision: 0, actions: [] });
   api.openProjectItem.mockResolvedValue();
   Object.assign(session, {
     screen: 'projects',
@@ -87,6 +89,7 @@ beforeEach(() => {
     running: false,
     queueBusy: false,
     pendingCandidate: null,
+    syncPrompt: null,
     error: null,
     projectUpdates: null,
   });
@@ -358,19 +361,67 @@ describe('project view', () => {
     await waitFor(() => expect(api.replaceCopy).toHaveBeenCalledOnce());
   });
 
-  test('Pull from Figma uses the recorded page and is unavailable during a run', async () => {
+  test('Sync uses the recorded page when no local run exists and is unavailable during a run', async () => {
     addProjectToDisk('/code/acme-web', { draft: [HOME] });
     api.readProject.mockResolvedValue(folderState({ links: [linkState(HOME, { hasRun: false })] }));
-    api.startRun.mockReturnValue(new Promise(() => {}));
+    api.listPages.mockResolvedValue([]);
+    let fail;
+    api.startRun.mockReturnValue(new Promise((_, reject) => (fail = reject)));
     disk.set('token', 'figd_secret');
     await openProject();
-    const pull = await screen.findByRole('button', { name: 'Pull Home from Figma' });
+    const pull = await screen.findByRole('button', { name: 'Sync' });
+    expect(pull.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
     expect(pull.disabled).toBe(false);
     await userEvent.click(pull);
     await waitFor(() => expect(api.startRun).toHaveBeenCalled());
-    expect(api.startRun.mock.calls[0][0]).toMatchObject({ pageUrl: HOME.pageUrl, runName: 'home' });
+    expect(api.startRun.mock.calls[0][0]).toMatchObject({ pageUrl: HOME.pageUrl, runName: 'home', replaceRunId: null });
     expect(session.screen).toBe('critique');
-    expect(screen.getByRole('button', { name: 'Pull Home from Figma' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Sync' }).disabled).toBe(true);
+    fail('fetch failed');
+    await waitFor(() => expect(session.running).toBe(false));
+  });
+
+  test('Sync checks the selected linked page, prompts in the project, and updates copies only after Replace', async () => {
+    addProjectToDisk('/code/acme-web', { draft: [HOME, CHECKOUT] });
+    api.readProject.mockResolvedValue(folderState({ links: [linkState(HOME), linkState(CHECKOUT)] }));
+    const target = 'checkout-design-critique';
+    api.readOutbox.mockResolvedValue({ revision: 2, actions: [{ status: 'pending' }, { status: 'uncertain' }] });
+    api.readRun.mockResolvedValue({ id: target, source: CHECKOUT });
+    api.startRun.mockImplementation(async () => {
+      api.readOutbox.mockResolvedValue({ revision: 0, actions: [] });
+      return { kind: 'completed', runId: target };
+    });
+    api.updateLinkedProjects.mockResolvedValue([{ path: '/code/acme-web', status: 'updated' }]);
+    disk.set('token', 'figd_secret');
+    await openProject();
+    const row = (await screen.findByText('Checkout')).closest('li');
+    const sync = within(row).getByRole('button', { name: 'Sync' });
+    await userEvent.click(sync);
+    const dialog = await screen.findByRole('dialog', { name: 'Replace critique?' });
+    expect(dialog.textContent).toContain('2 unsent updates.');
+    expect(dialog.textContent).not.toContain('sent history');
+    expect(api.readOutbox).toHaveBeenCalledWith(target);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(session.screen).toBe('projects');
+    expect(api.startRun).not.toHaveBeenCalled();
+    expect(api.updateLinkedProjects).not.toHaveBeenCalled();
+    await userEvent.click(sync);
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Replace' }));
+    await waitFor(() => expect(api.updateLinkedProjects).toHaveBeenCalledWith(target, ['/code/acme-web']));
+    expect(api.startRun.mock.calls[0][0].replaceRunId).toBe(target);
+    expect(session.screen).toBe('critique');
+    expect(session.run.id).toBe(target);
+  });
+
+  test('an unreadable target outbox explains the failure on the project without creating a run', async () => {
+    addProjectToDisk('/code/acme-web', { draft: [HOME] });
+    api.readOutbox.mockRejectedValue('outbox unreadable');
+    await openProject();
+    await userEvent.click(await screen.findByRole('button', { name: 'Sync' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('outbox unreadable');
+    expect(api.startRun).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(session.screen).toBe('projects');
   });
 
   test('Save shows an unreadable manifest and does not claim success', async () => {

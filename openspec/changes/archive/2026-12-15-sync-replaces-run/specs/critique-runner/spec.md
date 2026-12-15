@@ -22,7 +22,7 @@ A run SHALL execute the fetch script and then the generate script on the folder 
 - **THEN** the runner retains the candidate privately until a decision, without publishing a run; accepting generates a new critique from those same matches without refetching, and discarding does not generate one
 
 ### Requirement: Run storage
-Each run SHALL be written to its own folder under the app's data folder, using the same naming as the command-line scripts (`<name>-design-critique`, then `-1`, `-2` for repeats), and an existing run folder SHALL NOT be overwritten by a run that is not a replacement. A complete run started to replace an existing run (a sync) SHALL be fetched and generated in private staging, and SHALL replace that run's folder, keeping its folder name and id, only after it has fully succeeded. If the replacement fails at any point, the existing run folder SHALL be left exactly as it was and no staged or backup files SHALL remain in the app's data.
+Each run SHALL be written to its own folder under the app's data folder, using the same naming as the command-line scripts (`<name>-design-critique`, then `-1`, `-2` for repeats), and an existing run folder SHALL NOT be overwritten by a run that is not a replacement. A complete run started to replace an existing run (a sync) SHALL be fetched and generated in private staging, and SHALL replace that run's folder, keeping its folder name and id, only after it has fully succeeded. If replacement fails before installation, the existing run folder SHALL be left exactly as it was and no staged or backup files SHALL remain. Once installed, the new run SHALL be kept even if cleanup fails.
 
 #### Scenario: Repeat run
 - **GIVEN** a run folder named `home-design-critique` already exists
@@ -43,3 +43,7 @@ Each run SHALL be written to its own folder under the app's data folder, using t
 - **GIVEN** a replacement run finds unreadable layers
 - **WHEN** the user accepts the partial candidate
 - **THEN** it is saved as a new run in its own folder and the existing run is unchanged
+
+#### Scenario: Backup cleanup fails after installation
+- **WHEN** the new run is in place but the old backup cannot be fully removed
+- **THEN** the sync succeeds with a visible cleanup warning, and the app retries cleanup at startup

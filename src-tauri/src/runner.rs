@@ -4,6 +4,7 @@ use crate::runs;
 use crate::runs::PartialSummary;
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
+use std::fs;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -22,6 +23,8 @@ pub struct RunSettings {
     pub token: String,
     pub page_url: String,
     pub run_name: String,
+    pub replace_run_id: Option<String>,
+    pub replace_outbox_revision: Option<u64>,
     pub images: bool,
     pub user: bool,
     pub links: bool,
@@ -34,6 +37,8 @@ impl Default for RunSettings {
             token: String::new(),
             page_url: String::new(),
             run_name: String::new(),
+            replace_run_id: None,
+            replace_outbox_revision: None,
             images: true,
             user: false,
             links: true,
@@ -79,6 +84,8 @@ pub struct PushPlan {
 pub enum RunOutcome {
     Completed {
         run_id: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        cleanup_warning: Option<String>,
     },
     PartialCandidate {
         candidate_id: String,
@@ -87,7 +94,10 @@ pub enum RunOutcome {
 }
 
 pub enum RunExecution {
-    Completed { run_id: String },
+    Completed {
+        run_id: String,
+        cleanup_warning: Option<String>,
+    },
     Pending(Box<StagedCandidate>),
 }
 
@@ -95,7 +105,6 @@ pub struct StagedCandidate {
     candidate_id: String,
     stage_root: PathBuf,
     staged_run_dir: PathBuf,
-    staged_id: String,
     plan: RunPlan,
     summary: PartialSummary,
     user: bool,
@@ -149,16 +158,12 @@ impl StagedCandidate {
             &self.plan,
             &self.stage_root,
             &self.staged_run_dir,
-            &self.staged_id,
+            None,
             self.user,
             self.links,
             emit,
         );
-        match (result, cleanup_stage(&self.stage_root)) {
-            (Ok(id), Ok(())) => Ok(id),
-            (Err(error), Ok(())) | (Ok(_), Err(error)) => Err(error),
-            (Err(error), Err(cleanup_error)) => Err(format!("{error}\n{cleanup_error}")),
-        }
+        with_cleanup(result.map(|(id, _)| id), &self.stage_root)
     }
 
     pub fn discard(self) -> Result<(), String> {
@@ -322,7 +327,20 @@ fn cleanup_stage(stage_root: &Path) -> Result<(), String> {
     }
 }
 
+fn with_cleanup<T>(result: Result<T, String>, dir: &Path) -> Result<T, String> {
+    match (result, cleanup_stage(dir)) {
+        (result, Ok(())) => result,
+        (Ok(_), Err(error)) => Err(error),
+        (Err(error), Err(cleanup)) => Err(format!("{error}\n{cleanup}")),
+    }
+}
+
 pub fn cleanup_abandoned_staging(app_data: &Path) -> Result<(), String> {
+    let Some(_lock) = AppLock::try_acquire(app_data)? else {
+        // A live instance owns the files; it will finish its own cleanup.
+        return Ok(());
+    };
+    recover_replacements(&app_data.join("runs"), None)?;
     let staging = app_data.join("partial-staging");
     match std::fs::remove_dir_all(staging) {
         Ok(()) => Ok(()),
@@ -331,6 +349,72 @@ pub fn cleanup_abandoned_staging(app_data: &Path) -> Result<(), String> {
             "Could not remove abandoned staged candidates: {error}"
         )),
     }
+}
+
+// Only touch private directories named by the replacement protocol, while holding the app lock.
+fn recover_replacements(runs_dir: &Path, before_sync: Option<&str>) -> Result<(), String> {
+    let entries = match fs::read_dir(runs_dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(format!("Could not inspect abandoned replacements: {error}")),
+    };
+    for entry in entries {
+        let entry = entry.map_err(|error| error.to_string())?;
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let backup = name.strip_prefix(".backup-");
+        let Some((id, nonce)) = backup
+            .or_else(|| name.strip_prefix(".replacing-"))
+            .and_then(|tag| tag.split_once(".partial-"))
+        else {
+            continue;
+        };
+        if before_sync.is_some_and(|target| target != id)
+            || runs::parse_run_folder(id).is_none()
+            || !nonce.split_once('-').is_some_and(|(time, seq)| {
+                time.parse::<u128>().is_ok() && seq.parse::<u64>().is_ok()
+            })
+            || !entry
+                .file_type()
+                .map_err(|error| error.to_string())?
+                .is_dir()
+        {
+            continue;
+        }
+        let target = runs_dir.join(id);
+        if backup.is_some() {
+            match fs::symlink_metadata(&target) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    fs::rename(entry.path(), &target).map_err(|error| {
+                        format!("Could not restore the backup for {id}: {error}")
+                    })?;
+                    continue;
+                }
+                Err(error) => {
+                    return Err(format!("Could not inspect {id} during recovery: {error}"))
+                }
+                Ok(_) => {
+                    outbox::resolve_writable_run(runs_dir, id)?;
+                }
+            }
+        }
+        let cleanup = if backup.is_some() {
+            let garbage = runs_dir.join(format!(".replacing-{id}.{}", candidate_id()));
+            retire_backup(&entry.path(), &garbage)
+        } else {
+            fs::remove_dir_all(entry.path())
+        };
+        if let Err(error) = cleanup {
+            if before_sync.is_some() {
+                return Err(format!(
+                    "Could not finish the previous sync cleanup for {id}: {error}"
+                ));
+            }
+            // Obsolete files must not prevent opening a successfully installed critique.
+            eprintln!("Cleanup for {id} will be retried on the next launch: {error}");
+        }
+    }
+    Ok(())
 }
 
 fn read_partial_report(run_dir: &Path) -> Result<Option<PartialSummary>, String> {
@@ -370,34 +454,33 @@ fn publish_and_generate(
     plan: &RunPlan,
     stage_root: &Path,
     staged_run_dir: &Path,
-    staged_id: &str,
+    replacement: Option<(&str, Option<u64>)>,
     user: bool,
     links: bool,
     emit: &(dyn Fn(RunEvent) + Send + Sync),
-) -> Result<String, String> {
-    let base = runs::parse_run_folder(staged_id)
+) -> Result<(String, Option<String>), String> {
+    let stage_parent = dunce::canonicalize(stage_root).map_err(|error| error.to_string())?;
+    let staged = dunce::canonicalize(staged_run_dir)
+        .map_err(|error| format!("Could not resolve the staged run: {error}"))?;
+    if staged.parent() != Some(stage_parent.as_path()) {
+        return Err(
+            "The fetch script reported a run folder outside its private staging area.".into(),
+        );
+    }
+    let base = staged
+        .file_name()
+        .and_then(|s| s.to_str())
+        .and_then(runs::parse_run_folder)
         .ok_or("The fetch script reported an unexpected run folder.")?;
-    let (id, run_dir) = reserve_run_dir(&plan.runs_dir, base)?;
-    let suffix = id
-        .strip_prefix(&format!("{base}-design-critique"))
-        .expect("reserved run id uses the staged basename");
-    let source_json = staged_run_dir.join(format!("{base}-figma-comments.json"));
-    let target_json = staged_run_dir.join(format!("{base}-figma-comments{suffix}.json"));
-    let result = (|| {
+    let generate = |id: &str, run_dir: &Path| -> Result<(), String> {
+        let source_json = staged.join(format!("{base}-figma-comments.json"));
+        let target_json = staged.join(outbox::comments_file_name(id)?);
         if !source_json.is_file() {
             return Err("The fetch script did not create its comments snapshot.".into());
         }
         if source_json != target_json {
             std::fs::rename(&source_json, &target_json)
                 .map_err(|error| format!("Could not name the comments snapshot: {error}"))?;
-        }
-        let stage_parent = dunce::canonicalize(stage_root).map_err(|error| error.to_string())?;
-        let staged = dunce::canonicalize(staged_run_dir)
-            .map_err(|error| format!("Could not resolve the staged run: {error}"))?;
-        if staged.parent() != Some(stage_parent.as_path()) {
-            return Err(
-                "The fetch script reported a run folder outside its private staging area.".into(),
-            );
         }
         for entry in std::fs::read_dir(&staged).map_err(|error| error.to_string())? {
             let entry = entry.map_err(|error| error.to_string())?;
@@ -414,12 +497,71 @@ fn publish_and_generate(
             format!("--links={links}"),
         ];
         run_script(&plan.node, &generate_args, None, "", emit)?;
-        Ok(id.clone())
-    })();
-    if result.is_err() {
-        let _ = std::fs::remove_dir_all(&run_dir);
+        if !run_dir.join(format!("{id}.md")).is_file() {
+            return Err("The generate script did not create its critique.".into());
+        }
+        Ok(())
+    };
+    let app_data = plan
+        .runs_dir
+        .parent()
+        .ok_or("The runs folder has no parent.")?;
+    let Some((id, reviewed_revision)) = replacement else {
+        // Do not reserve an id in the gap between another instance's two renames.
+        let (id, dir) = outbox::with_lock(app_data, || reserve_run_dir(&plan.runs_dir, base))?;
+        return match generate(&id, &dir) {
+            Ok(()) => Ok((id, None)),
+            Err(error) => with_cleanup(Err(error), &dir),
+        };
+    };
+
+    let _lock = AppLock::acquire(app_data)?;
+    if let Some(revision) = reviewed_revision {
+        if outbox::read(&plan.runs_dir, id)?.revision != revision {
+            return Err("The queue changed during Sync. The run was kept. Sync again to review the current updates.".into());
+        }
     }
-    result
+    // Finish any earlier cleanup before creating another backup for the same id.
+    recover_replacements(&plan.runs_dir, Some(id))?;
+    let target = outbox::resolve_writable_run(&plan.runs_dir, id)?;
+    let tag = format!("{id}.{}", candidate_id());
+    let replacing = plan.runs_dir.join(format!(".replacing-{tag}"));
+    let backup = plan.runs_dir.join(format!(".backup-{tag}"));
+    fs::create_dir(&replacing).map_err(|error| format!("Could not stage replacement: {error}"))?;
+    let new_dir = replacing.join(id);
+    let install = (|| {
+        fs::create_dir(&new_dir)
+            .map_err(|error| format!("Could not stage replacement: {error}"))?;
+        generate(id, &new_dir)?;
+        cleanup_stage(stage_root)?;
+        swap_run(&target, &backup, &new_dir)
+    })();
+    if let Err(error) = install {
+        return with_cleanup(Err(error), &replacing);
+    }
+    let warning = fs::remove_dir(&replacing).and_then(|()| retire_backup(&backup, &replacing))
+        .err().map(|error| format!(
+            "Sync succeeded, but some temporary files could not be removed ({error}). Cleanup will be retried at startup."
+        ));
+    Ok((id.to_owned(), warning))
+}
+
+// Recovery may restore backups, but must never restore a partially deleted tree.
+fn retire_backup(backup: &Path, garbage: &Path) -> std::io::Result<()> {
+    fs::rename(backup, garbage)?;
+    fs::remove_dir_all(garbage)
+}
+
+fn swap_run(target: &Path, backup: &Path, new_dir: &Path) -> Result<(), String> {
+    fs::rename(target, backup)
+        .map_err(|error| format!("Could not back up the existing run: {error}"))?;
+    if let Err(error) = fs::rename(new_dir, target) {
+        fs::rename(backup, target).map_err(|rollback| format!(
+            "Could not install the synced run: {error}. Could not restore the backup: {rollback}. The backup was retained for startup recovery."
+        ))?;
+        return Err(format!("Could not install the synced run: {error}"));
+    }
+    Ok(())
 }
 
 /// Fetches to private staging, then either returns a pending candidate or publishes a complete run.
@@ -428,6 +570,9 @@ pub fn execute_run(
     settings: &RunSettings,
     emit: &(dyn Fn(RunEvent) + Send + Sync),
 ) -> Result<RunExecution, String> {
+    if let Some(id) = &settings.replace_run_id {
+        outbox::resolve_writable_run(&plan.runs_dir, id)?;
+    }
     let script = |name: &str| plan.scripts_dir.join(name).display().to_string();
     let token = settings.token.trim();
     let candidate_id = candidate_id();
@@ -481,9 +626,9 @@ pub fn execute_run(
                 "The fetch script reported a run folder outside its private staging area.".into(),
             );
         }
-        Ok((staged_id, staged_run_dir))
+        Ok(staged_run_dir)
     })();
-    let (staged_id, staged_run_dir) = match resolved {
+    let staged_run_dir = match resolved {
         Ok(resolved) => resolved,
         Err(error) => {
             return match cleanup_stage(&stage_root) {
@@ -504,7 +649,6 @@ pub fn execute_run(
             candidate_id,
             stage_root,
             staged_run_dir,
-            staged_id,
             plan: RunPlan {
                 node: plan.node.clone(),
                 scripts_dir: plan.scripts_dir.clone(),
@@ -516,23 +660,27 @@ pub fn execute_run(
             links: settings.links,
         })));
     }
-    let id = match publish_and_generate(
+    let result = publish_and_generate(
         plan,
         &stage_root,
         &staged_run_dir,
-        &staged_id,
+        settings
+            .replace_run_id
+            .as_deref()
+            .map(|id| (id, settings.replace_outbox_revision)),
         settings.user,
         settings.links,
         emit,
-    ) {
-        Ok(id) => id,
-        Err(error) => {
-            cleanup_stage(&stage_root)?;
-            return Err(error);
-        }
-    };
-    cleanup_stage(&stage_root)?;
-    Ok(RunExecution::Completed { run_id: id })
+    );
+    let (run_id, cleanup_warning) = if settings.replace_run_id.is_some() && result.is_ok() {
+        result
+    } else {
+        with_cleanup(result, &stage_root)
+    }?;
+    Ok(RunExecution::Completed {
+        run_id,
+        cleanup_warning,
+    })
 }
 
 fn select_scripts_dir(bundled: &Path, development: Option<&Path>) -> Result<PathBuf, String> {
@@ -942,7 +1090,13 @@ console.log('Wrote it');
 
     fn run_completed(plan: &RunPlan, settings: &RunSettings) -> String {
         match execute_run(plan, settings, &|_| {}).unwrap() {
-            RunExecution::Completed { run_id } => run_id,
+            RunExecution::Completed {
+                run_id,
+                cleanup_warning: None,
+            } => run_id,
+            RunExecution::Completed {
+                cleanup_warning, ..
+            } => panic!("unexpected warning: {cleanup_warning:?}"),
             RunExecution::Pending(_) => panic!("expected a complete run"),
         }
     }
@@ -970,6 +1124,7 @@ console.log('Wrote it');
         assert_eq!(
             serde_json::to_value(RunOutcome::Completed {
                 run_id: "home-design-critique".into(),
+                cleanup_warning: None,
             })
             .unwrap(),
             json!({"kind": "completed", "runId": "home-design-critique"})
@@ -1066,7 +1221,7 @@ console.log('Wrote it');
         let emit = |event: RunEvent| events.lock().unwrap().push(event);
 
         let id = match execute_run(&plan, &settings("https://figma.test/ok"), &emit).unwrap() {
-            RunExecution::Completed { run_id } => run_id,
+            RunExecution::Completed { run_id, .. } => run_id,
             RunExecution::Pending(_) => panic!("expected a complete run"),
         };
         assert_eq!(id, "stub-design-critique");
@@ -1171,7 +1326,6 @@ console.log('Wrote it');
             candidate_id: "partial-test-id".into(),
             stage_root: PathBuf::new(),
             staged_run_dir: PathBuf::new(),
-            staged_id: "stub-design-critique".into(),
             plan,
             summary: PartialSummary {
                 confirmed_threads: 1,
@@ -1249,6 +1403,150 @@ console.log('Wrote it');
     }
 
     #[test]
+    fn replacement_recovery_restores_only_before_installation() {
+        let (plan, root) = plan("replacement-recovery");
+        let id = "checkout-design-critique-1";
+        let target = plan.runs_dir.join(id);
+        let backup = plan.runs_dir.join(format!(".backup-{id}.partial-100-0"));
+        let replacing = plan.runs_dir.join(format!(".replacing-{id}.partial-100-0"));
+        fs::create_dir(&backup).unwrap();
+        fs::write(backup.join(format!("{id}.md")), "old").unwrap();
+        fs::write(backup.join("outbox.json"), "unsent").unwrap();
+        fs::create_dir_all(replacing.join(id)).unwrap();
+        let installed = "other-design-critique";
+        let installed_dir = plan.runs_dir.join(installed);
+        let obsolete = plan
+            .runs_dir
+            .join(format!(".backup-{installed}.partial-99-0"));
+        fs::create_dir(&installed_dir).unwrap();
+        fs::create_dir(&obsolete).unwrap();
+        fs::write(obsolete.join("outbox.json"), "obsolete").unwrap();
+        fs::write(installed_dir.join(format!("{installed}.md")), "installed").unwrap();
+        assert_eq!(runs::list_runs_in(&plan.runs_dir).len(), 1);
+        cleanup_abandoned_staging(&root).unwrap();
+        assert_eq!(fs::read(target.join("outbox.json")).unwrap(), b"unsent");
+        assert_eq!(
+            fs::read(installed_dir.join(format!("{installed}.md"))).unwrap(),
+            b"installed"
+        );
+        assert_eq!(fs::read_dir(&plan.runs_dir).unwrap().count(), 2);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn replacement_failures_keep_the_complete_run_and_outbox() {
+        let (plan, root) = plan("replacement-failures");
+        let id = "older-design-critique-2";
+        let old = plan.runs_dir.join(id);
+        fs::create_dir(&old).unwrap();
+        fs::write(old.join(format!("{id}.md")), "old critique").unwrap();
+        fs::write(old.join("outbox.json"), "unsent").unwrap();
+        fs::write(
+            plan.scripts_dir.join(GENERATE_SCRIPT),
+            "throw Error('generation failed');",
+        )
+        .unwrap();
+        let mut sync = RunSettings {
+            replace_run_id: Some(id.into()),
+            ..settings("https://figma.test/fail")
+        };
+        let unchanged = || {
+            assert_eq!(
+                fs::read(old.join(format!("{id}.md"))).unwrap(),
+                b"old critique"
+            );
+            assert_eq!(fs::read(old.join("outbox.json")).unwrap(), b"unsent");
+            assert_eq!(fs::read_dir(&old).unwrap().count(), 2);
+            assert_eq!(fs::read_dir(&plan.runs_dir).unwrap().count(), 1);
+            assert_eq!(fs::read_dir(&plan.staging_dir).unwrap().count(), 0);
+        };
+        assert!(execute_run(&plan, &sync, &|_| {})
+            .err()
+            .unwrap()
+            .contains("403"));
+        unchanged();
+        sync.page_url = "https://figma.test/ok".into();
+        assert!(execute_run(&plan, &sync, &|_| {})
+            .err()
+            .unwrap()
+            .contains("generation failed"));
+        unchanged();
+        assert!(swap_run(
+            &old,
+            &plan.runs_dir.join(".backup-test"),
+            &root.join("missing")
+        )
+        .is_err());
+        unchanged();
+        for invalid in ["../runs/older-design-critique-2", "missing-design-critique"] {
+            sync.replace_run_id = Some(invalid.into());
+            assert!(execute_run(&plan, &sync, &|_| panic!("must not fetch")).is_err());
+        }
+        fs::write(plan.scripts_dir.join(GENERATE_SCRIPT), GENERATE_STUB).unwrap();
+        sync.replace_run_id = Some(id.into());
+        assert_eq!(run_completed(&plan, &sync), id);
+        assert!(old.join("older-figma-comments-2.json").is_file());
+        assert!(!old.join("outbox.json").exists());
+        assert_eq!(fs::read_dir(&plan.runs_dir).unwrap().count(), 1);
+        assert_eq!(fs::read_dir(&plan.staging_dir).unwrap().count(), 0);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn backup_cleanup_failure_warns_without_undoing_an_installed_replacement() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let (plan, root) = plan("replacement-cleanup-warning");
+        if fs::metadata(&root).unwrap().uid() == 0 {
+            fs::remove_dir_all(root).unwrap();
+            return; // Root bypasses the directory permissions used to force cleanup failure.
+        }
+        let id = run_completed(&plan, &settings("https://figma.test/ok"));
+        let protected = plan.runs_dir.join(&id).join("private");
+        fs::create_dir(&protected).unwrap();
+        fs::write(protected.join("old"), "old files").unwrap();
+        fs::set_permissions(&protected, fs::Permissions::from_mode(0o500)).unwrap();
+        let sync = RunSettings {
+            replace_run_id: Some(id.clone()),
+            ..settings("https://figma.test/refreshed")
+        };
+        let RunExecution::Completed {
+            run_id,
+            cleanup_warning: Some(warning),
+        } = execute_run(&plan, &sync, &|_| {}).unwrap()
+        else {
+            panic!("expected successful sync with warning")
+        };
+        assert_eq!(run_id, id);
+        assert!(warning.contains("Cleanup will be retried"));
+        assert!(!protected.exists());
+        assert_eq!(runs::list_runs_in(&plan.runs_dir).len(), 1);
+        let backup = fs::read_dir(&plan.runs_dir)
+            .unwrap()
+            .map(Result::unwrap)
+            .find(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".replacing-")
+            })
+            .unwrap()
+            .path();
+        cleanup_abandoned_staging(&root).expect("a locked obsolete backup must not block startup");
+        assert!(backup.exists());
+        fs::set_permissions(backup.join("private"), fs::Permissions::from_mode(0o700)).unwrap();
+        cleanup_abandoned_staging(&root).unwrap();
+        assert!(!backup.exists());
+        assert_eq!(
+            runs::read_source(&plan.runs_dir.join(&id))
+                .unwrap()
+                .page_url,
+            sync.page_url
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn saving_uses_a_free_folder_suffix_and_preserves_the_older_run_and_outbox() {
         if !node_available() {
             eprintln!("skipped: node is not installed");
@@ -1260,11 +1558,14 @@ console.log('Wrote it');
         fs::write(older.join("stub-design-critique.md"), "# Older").unwrap();
         fs::write(older.join("stub-figma-comments.json"), "older comments").unwrap();
         fs::write(older.join("outbox.json"), "older outbox").unwrap();
-        let candidate =
-            match execute_run(&plan, &settings("https://figma.test/partial"), &|_| {}).unwrap() {
-                RunExecution::Pending(candidate) => candidate,
-                RunExecution::Completed { .. } => panic!("expected a pending candidate"),
-            };
+        let sync = RunSettings {
+            replace_run_id: Some("stub-design-critique".into()),
+            ..settings("https://figma.test/partial")
+        };
+        let candidate = match execute_run(&plan, &sync, &|_| {}).unwrap() {
+            RunExecution::Pending(candidate) => candidate,
+            RunExecution::Completed { .. } => panic!("expected a pending candidate"),
+        };
 
         let id = candidate.save(&|_| {}).unwrap();
         assert_eq!(id, "stub-design-critique-1");
@@ -1727,13 +2028,62 @@ process.exit(1);
             original_markdown
         );
 
-        let synced = run_completed(&plan, &settings);
-        assert_eq!(synced, "checkout-design-critique-1");
-        assert!(outbox::read(&runs_dir, &synced).unwrap().actions.is_empty());
+        let project = root.join("linked-project");
+        fs::create_dir(&project).unwrap();
+        let saved = crate::projects::save_project(
+            &runs_dir,
+            &project,
+            &[crate::projects::Link {
+                page_url: settings.page_url.clone(),
+                run_name: settings.run_name.clone(),
+                title: "Checkout".into(),
+            }],
+        )
+        .unwrap();
+        let project_copy = project
+            .join("critiques")
+            .join(&saved.links[0].folder)
+            .join(format!("{first}.md"));
+        assert_eq!(fs::read(&project_copy).unwrap(), original_markdown);
+        let revision = outbox::read(&runs_dir, &first).unwrap().revision;
+        let mut sync = RunSettings {
+            replace_run_id: Some(first.clone()),
+            replace_outbox_revision: Some(revision),
+            user: true,
+            ..settings.clone()
+        };
+        let result = execute_run(&plan, &sync, &|event| {
+            if matches!(event, RunEvent::Step { step } if step == "fetch") {
+                outbox::with_lock(&app_data, || {
+                    outbox::queue_reply(&runs_dir, &first, revision, "c1", "Concurrent draft")
+                })
+                .unwrap();
+            }
+        });
+        assert!(result.err().unwrap().contains("queue changed"));
+        let kept = outbox::read(&runs_dir, &first).unwrap();
         assert_eq!(
-            outbox::read(&runs_dir, &first).unwrap().actions[0].status,
-            ActionStatus::Confirmed
+            kept.actions.last().unwrap().text.as_deref(),
+            Some("Concurrent draft")
         );
+        assert_eq!(
+            fs::read(runs_dir.join(&first).join(format!("{first}.md"))).unwrap(),
+            original_markdown
+        );
+        sync.replace_outbox_revision = Some(kept.revision);
+        let synced = run_completed(&plan, &sync);
+        assert_eq!(synced, first);
+        assert_eq!(runs::list_runs_in(&runs_dir).len(), 1);
+        assert!(outbox::read(&runs_dir, &synced).unwrap().actions.is_empty());
+        crate::projects::update_linked_projects(
+            &runs_dir,
+            &synced,
+            &[project.display().to_string()],
+        )
+        .unwrap();
+        let new_markdown = fs::read(runs_dir.join(&synced).join(format!("{synced}.md"))).unwrap();
+        assert_ne!(new_markdown, original_markdown);
+        assert_eq!(fs::read(&project_copy).unwrap(), new_markdown);
         let fetch_requests = fs::read_to_string(&fetch_log).unwrap();
         assert!(fetch_requests.lines().all(|line| {
             let request: serde_json::Value = serde_json::from_str(line).unwrap();
@@ -1753,7 +2103,7 @@ process.exit(1);
         assert!(copy.join("checkout-figma-comments.json").is_file());
         assert_eq!(
             fs::read(copy.join(format!("{first}.md"))).unwrap(),
-            original_markdown
+            new_markdown
         );
         assert!(!copy.join("outbox.json").exists());
         for entry in fs::read_dir(&copy).unwrap() {
@@ -1810,27 +2160,26 @@ process.exit(1);
         assert!(!partial_copy.join("partial-staging").exists());
 
         fs::write(&repair_flag, "repaired").unwrap();
-        let repaired_id = run_completed(&plan, &partial_settings);
-        assert_eq!(repaired_id, "partial-export-design-critique-1");
+        let repaired_id = run_completed(
+            &plan,
+            &RunSettings {
+                replace_run_id: Some(partial_id.clone()),
+                ..partial_settings
+            },
+        );
+        assert_eq!(repaired_id, partial_id);
         let repaired = runs::read_run_in(&runs_dir, &repaired_id).unwrap();
         assert!(!repaired.partial);
         assert!(!repaired.markdown.contains("## Partial export"));
         let summaries = runs::list_runs_in(&runs_dir);
-        assert_eq!(summaries.len(), 2);
+        assert_eq!(summaries.len(), 1);
         assert_eq!(
             summaries
                 .iter()
                 .map(|run| (run.id.as_str(), run.partial))
                 .collect::<Vec<_>>(),
-            [
-                ("partial-export-design-critique-1", false),
-                ("partial-export-design-critique", true),
-            ]
+            [("partial-export-design-critique", false)]
         );
-        assert!(runs::read_run_in(&runs_dir, &partial_id)
-            .unwrap()
-            .markdown
-            .contains("## Partial export"));
         let push_requests = fs::read_to_string(root.join("requests.jsonl")).unwrap();
         assert_eq!(push_requests.matches("\"method\":\"POST\"").count(), 1);
         let fetch_requests = fs::read_to_string(&fetch_log).unwrap();

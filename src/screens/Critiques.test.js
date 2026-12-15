@@ -66,7 +66,7 @@ beforeEach(() => {
 
 const entries = () =>
   [...screen.getByRole('list').querySelectorAll('li > button:first-child')].map((button) =>
-    button.textContent.replace('Partial export', '').trim(),
+    button.textContent.replace('Partial export', '').replace(/\s+/g, ' ').trim(),
   );
 const button = (name) => screen.getByRole('button', { name });
 
@@ -74,7 +74,7 @@ describe('Critiques screen', () => {
   test('lists runs in the order given, each labelled with date and name', async () => {
     render(History);
     await screen.findByRole('list');
-    expect(entries()).toEqual(['2026-11-10 checkout', '2026-11-01 home', '2026-10-01 Home']);
+    expect(entries()).toEqual(['checkout 2026-11-10', 'home 2026-11-01', 'Home 2026-10-01']);
   });
 
   test('labels partial runs in the Critiques list', async () => {
@@ -93,7 +93,7 @@ describe('Critiques screen', () => {
     });
     render(History);
 
-    await userEvent.click(await screen.findByRole('button', { name: /2026-10-01.*Home.*Partial export/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /Home.*Partial export.*2026-10-01/ }));
 
     await waitFor(() => expect(session.screen).toBe('critique'));
     expect(session.run.partial).toBe(true);
@@ -106,11 +106,11 @@ describe('Critiques screen', () => {
     const search = await screen.findByRole('searchbox', { name: 'Search' });
 
     await userEvent.type(search, 'CHECK');
-    expect(entries()).toEqual(['2026-11-10 checkout']);
+    expect(entries()).toEqual(['checkout 2026-11-10']);
 
     await userEvent.clear(search);
     await userEvent.type(search, '2026-11-01');
-    expect(entries()).toEqual(['2026-11-01 home']);
+    expect(entries()).toEqual(['home 2026-11-01']);
 
     await userEvent.clear(search);
     await userEvent.type(search, 'zzz');
@@ -134,7 +134,7 @@ describe('Critiques screen', () => {
       source: null,
     });
     render(History);
-    await userEvent.click(await screen.findByRole('button', { name: '2026-11-01 home' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'home 2026-11-01' }));
     await vi.waitFor(() => expect(session.screen).toBe('critique'));
     expect(readRun).toHaveBeenCalledWith('home-design-critique');
     expect(session.run.id).toBe('home-design-critique');
@@ -150,7 +150,7 @@ describe('removing runs', () => {
     expect(deleteRun).not.toHaveBeenCalled();
 
     await userEvent.click(button('Remove'));
-    await waitFor(() => expect(entries()).toEqual(['2026-11-10 checkout', '2026-10-01 Home']));
+    await waitFor(() => expect(entries()).toEqual(['checkout 2026-11-10', 'Home 2026-10-01']));
     expect(deleteRun).toHaveBeenCalledWith('home-design-critique');
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
@@ -200,7 +200,7 @@ describe('removing runs', () => {
     await userEvent.click(button('Remove'));
 
     expect((await screen.findByRole('alert')).textContent).toContain('home-design-critique');
-    expect(entries()).toContain('2026-11-01 home');
+    expect(entries()).toContain('home 2026-11-01');
   });
 
   test('a partial Remove all failure names the run left, keeps it listed and keeps the remembered page', async () => {
@@ -214,7 +214,7 @@ describe('removing runs', () => {
     await userEvent.click(button('Remove'));
 
     expect((await screen.findByRole('alert')).textContent).toContain('home-design-critique');
-    await waitFor(() => expect(entries()).toEqual(['2026-11-01 home']));
+    await waitFor(() => expect(entries()).toEqual(['home 2026-11-01']));
     expect(disk.get('pageUrl')).toBe('https://figma.test/p');
   });
 

@@ -1,19 +1,10 @@
 <script>
   import { open } from '@tauri-apps/plugin-dialog';
-  import { Button } from '$lib/components';
-  import { createDesignMd, listStarters, readProject, saveProject, useStarter } from '../lib/api.js';
-  import { buildDesignMd } from '../lib/design-template.js';
-  import {
-    addProject,
-    linkKey,
-    listProjects,
-    normalizePath,
-    projectName,
-    setDraft,
-    setLinks,
-  } from '../lib/projects.js';
-  import { loadSettings } from '../lib/settings.js';
-  import LinkPages from './LinkPages.svelte';
+  import { Button, LinkPages } from '$lib/components';
+  import { createDesignMd, listStarters, readProject, saveProject, useStarter } from '$lib/api.js';
+  import { buildDesignMd } from '$lib/design-template.js';
+  import { addProject, linkKey, listProjects, normalizePath, projectName, setDraft, setLinks } from '$lib/projects.js';
+  import { loadSettings } from '$lib/settings.js';
 
   let { onopen, oncancel } = $props();
 

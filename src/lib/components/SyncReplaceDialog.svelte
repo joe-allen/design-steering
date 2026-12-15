@@ -1,6 +1,6 @@
 <script>
   import { Button } from '$lib/components';
-  import { modal } from '../lib/modal.js';
+  import { modal } from '$lib/modal.js';
 
   let { prompt, onreplace, oncancel } = $props();
   const id = $props.id();

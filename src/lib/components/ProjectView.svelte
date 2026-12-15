@@ -1,7 +1,7 @@
 <script>
   import { open } from '@tauri-apps/plugin-dialog';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { Button } from '$lib/components';
+  import { Button, LinkPages, SyncLabel, SyncReplaceDialog } from '$lib/components';
 
   import {
     lintDesign,
@@ -11,8 +11,8 @@
     replaceCopy,
     saveProject,
     saveProjectAs,
-  } from '../lib/api.js';
-  import { formatDate } from '../lib/history.js';
+  } from '$lib/api.js';
+  import { formatDate } from '$lib/history.js';
   import {
     draftChanged,
     isUnsaved,
@@ -27,19 +27,9 @@
     setLinks,
     setSaved,
     touchProject,
-  } from '../lib/projects.js';
-  import { loadSettings } from '../lib/settings.js';
-  import {
-    cancelSync,
-    confirmSync,
-    openRun,
-    pullLinkedPage,
-    refreshNavigation,
-    session,
-  } from '../lib/session.svelte.js';
-  import LinkPages from './LinkPages.svelte';
-  import SyncReplaceDialog from './SyncReplaceDialog.svelte';
-  import SyncLabel from './SyncLabel.svelte';
+  } from '$lib/projects.js';
+  import { loadSettings } from '$lib/settings.js';
+  import { cancelSync, confirmSync, openRun, pullLinkedPage, refreshNavigation, session } from '$lib/session.svelte.js';
 
   let { path, onmoved, onremoved } = $props();
 

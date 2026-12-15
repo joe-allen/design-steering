@@ -30,6 +30,6 @@ None. Visible behavior, labels, accessible names and keyboard handling are uncha
 
 ## Impact
 
-- Svelte files: `App.svelte`, `screens/{Settings,CritiqueScreen,Critiques,Projects}.svelte`, `components/{LinkPages,NewProject,ProjectView,ThreadActions}.svelte`.
+- Svelte files: `App.svelte`, `screens/{Settings,CritiqueScreen,Critiques,Projects}.svelte`, `lib/components/{LinkPages,NewProject,ProjectView,ThreadActions}.svelte`.
 - `src/app.css` and per-component `<style>` blocks (cleanup after conversion).
 - Existing tests that query buttons by role/name should keep passing; no new dependencies.

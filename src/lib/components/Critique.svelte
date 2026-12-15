@@ -1,8 +1,8 @@
 <script>
   import { openUrl } from '@tauri-apps/plugin-opener';
-  import { modal } from '../lib/modal.js';
-  import { handleCritiqueClick, prepareThreadCritique, renderCritique, watchPins } from '../lib/render.js';
-  import ThreadActions from './ThreadActions.svelte';
+  import { ThreadActions } from '$lib/components';
+  import { modal } from '$lib/modal.js';
+  import { handleCritiqueClick, prepareThreadCritique, renderCritique, watchPins } from '$lib/render.js';
 
   let { markdown, renderOptions, layout = 'single', threadInfo = null, outbox = null } = $props();
 

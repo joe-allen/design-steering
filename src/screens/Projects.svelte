@@ -1,7 +1,5 @@
 <script>
-  import { Button } from '$lib/components';
-  import NewProject from '../components/NewProject.svelte';
-  import ProjectView from '../components/ProjectView.svelte';
+  import { Button, NewProject, ProjectView } from '$lib/components';
   import { filterProjects, listProjects, projectName, removeProject } from '../lib/projects.js';
   import { refreshNavigation, session, showProject } from '../lib/session.svelte.js';
 

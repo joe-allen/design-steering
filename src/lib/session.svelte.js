@@ -191,7 +191,8 @@ async function updateProjects(runId) {
   try {
     const paths = (await listProjects()).map((project) => project.path);
     if (paths.length === 0) return;
-    const updates = await updateLinkedProjects(runId, paths);
+    // A missing folder is surfaced on the Projects screen, so it isn't repeated after every run.
+    const updates = (await updateLinkedProjects(runId, paths)).filter((update) => update.status !== 'missing-folder');
     session.projectUpdates = updates.length > 0 ? updates : null;
   } catch (error) {
     session.projectUpdates = [{ path: 'Projects', status: 'error', message: String(error) }];

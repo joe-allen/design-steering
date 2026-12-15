@@ -656,6 +656,24 @@ describe('linked projects', () => {
     expect(api.updateLinkedProjects).not.toHaveBeenCalled();
   });
 
+  test('projects whose folder is missing are not reported after a run', async () => {
+    projectsOnDisk();
+    session.draft = { pageUrl: PAGE_A, runName: 'home' };
+    api.startRun.mockResolvedValue(completed('home-design-critique'));
+    api.readRun.mockResolvedValue(runFor('home-design-critique', { pageUrl: PAGE_A, runName: 'home' }));
+    api.updateLinkedProjects.mockResolvedValue([
+      { path: '/code/a', status: 'updated' },
+      { path: '/code/b', status: 'missing-folder' },
+    ]);
+    await getCritique();
+    expect(session.projectUpdates).toEqual([{ path: '/code/a', status: 'updated' }]);
+
+    api.updateLinkedProjects.mockResolvedValue([{ path: '/code/b', status: 'missing-folder' }]);
+    session.draft = { pageUrl: PAGE_A, runName: 'home' };
+    await getCritique();
+    expect(session.projectUpdates).toBeNull();
+  });
+
   test('a failed run updates nothing', async () => {
     projectsOnDisk();
     session.draft = { pageUrl: PAGE_A, runName: '' };

@@ -140,18 +140,21 @@
     block-size: 100vh;
     padding: 24px;
     box-sizing: border-box;
+    overflow: hidden;
   }
 
   .sidebar {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    overflow-y: auto;
   }
 
   .brand {
     display: flex;
     align-items: center;
     gap: 4px;
+    margin-block-end: 2rem;
   }
 
   .brand-name {
@@ -166,6 +169,9 @@
     min-block-size: 0;
     overflow-y: auto;
     margin-block-start: auto;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--muted-foreground) var(--muted);
   }
 
   .group-head {
@@ -205,6 +211,7 @@
   .panel {
     position: relative;
     min-block-size: 0;
+    max-block-size: calc(100vh - 48px);
     overflow: hidden;
     border-radius: calc(var(--radius) * 4);
     background: var(--muted);

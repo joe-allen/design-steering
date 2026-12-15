@@ -1,7 +1,7 @@
 <script>
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { Button } from '$lib/components';
-  import { renderThreadText, threadLink } from '../lib/render.js';
+  import { renderThreadText, threadLink } from '$lib/render.js';
   import {
     addDone,
     discardDraft,
@@ -12,7 +12,7 @@
     retryDraftSave,
     session,
     updateDraft,
-  } from '../lib/session.svelte.js';
+  } from '$lib/session.svelte.js';
 
   let { thread, renderOptions, showAuthors = false, showLinks = true } = $props();
   let verifyingId = $state(null);

@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { transform } from 'lightningcss';
 import { compile } from 'svelte/compiler';
 import { expect, test } from 'vitest';
-import source from './LoadingLogo.svelte?raw';
+import source from '$lib/components/LoadingLogo.svelte?raw';
 
 // Vite minifies production CSS with Lightning CSS; dev and jsdom never do, so the break only shows in built apps.
 test('the logo animation keeps its duration and repeats after production minification', () => {

@@ -1,8 +1,8 @@
 <script>
   import { Button } from '$lib/components';
-  import { listPages } from '../lib/api.js';
-  import { formatDate } from '../lib/history.js';
-  import { linkKey } from '../lib/projects.js';
+  import { listPages } from '$lib/api.js';
+  import { formatDate } from '$lib/history.js';
+  import { linkKey } from '$lib/projects.js';
 
   // `linked` are the links the project already has; they are shown as linked and cannot be added twice.
   let { linked = [], confirmLabel = 'Link selected', onconfirm, oncancel } = $props();

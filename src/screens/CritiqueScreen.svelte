@@ -2,12 +2,16 @@
   import { open } from '@tauri-apps/plugin-dialog';
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { wireUp, release } from 'button-sounds';
-  import Critique from '../components/Critique.svelte';
-  import { ButtonGroup, Button, DropdownMenu } from '$lib/components';
+  import {
+    Button,
+    ButtonGroup,
+    Critique,
+    DropdownMenu,
+    LoadingLogo,
+    SyncLabel,
+    SyncReplaceDialog,
+  } from '$lib/components';
   import { MoreHorizontal, ArrowDownToLine, SquarePen, Save, Columns2, Lock, ChevronLeft } from '$lib/icons';
-  import LoadingLogo from '../components/LoadingLogo.svelte';
-  import SyncReplaceDialog from '../components/SyncReplaceDialog.svelte';
-  import SyncLabel from '../components/SyncLabel.svelte';
   import { copyRun } from '../lib/api.js';
   import { modal } from '../lib/modal.js';
   import { projectName } from '../lib/projects.js';

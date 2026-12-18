@@ -115,18 +115,6 @@ msgstr "Mostrar el enlace del comentario"
 #~ msgid "Savsse"
 #~ msgstr ""
 
-#: src/App.svelte
-msgid "Toggle sidebar"
-msgstr ""
-
-#: src/App.svelte
-msgid "Back"
-msgstr ""
-
-#: src/App.svelte
-msgid "Forward"
-msgstr ""
-
 #: src/screens/Settings.svelte
 msgid "Play button sounds"
 msgstr "Reproducir sonidos de botones"
@@ -134,4 +122,3 @@ msgstr "Reproducir sonidos de botones"
 #: src/screens/Settings.svelte
 msgid "Button sounds by <0>Josh Comeau</0>"
 msgstr "Sonidos de botones de <0>Josh Comeau</0>"
-

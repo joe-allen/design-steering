@@ -27,8 +27,11 @@
 
 <div class="titlebar" data-tauri-drag-region>
   <div class="titlebar-left" data-tauri-drag-region>
+    <!-- @wc-ignore -->
     <button class="icon-btn" title="Toggle sidebar">⧉</button>
+    <!-- @wc-ignore -->
     <button class="icon-btn" title="Back">‹</button>
+    <!-- @wc-ignore -->
     <button class="icon-btn" title="Forward">›</button>
   </div>
   <div class="titlebar-right" data-tauri-drag-region>

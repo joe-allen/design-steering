@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/joe-allen/design-steering/compare/v0.4.0...v0.5.0) (2026-12-18)
+
+
+### Features
+
+* add critique PDF export and fix slow fetch and viewer layout ([#23](https://github.com/joe-allen/design-steering/issues/23)) ([c2b2538](https://github.com/joe-allen/design-steering/commit/c2b2538aa1fc2ace17d460171950aa82b64fef16))
+* **settings:** add button sounds toggle and credit ([#28](https://github.com/joe-allen/design-steering/issues/28)) ([3c804e4](https://github.com/joe-allen/design-steering/commit/3c804e488afba0c70c4fcd91030aee04e81c9efb))
+* **settings:** add English/Spanish interface language picker with Wu… ([#21](https://github.com/joe-allen/design-steering/issues/21)) ([86bb1a2](https://github.com/joe-allen/design-steering/commit/86bb1a2f04112cef94ae941f2c79008b9e904185))
+
+
+### Bug Fixes
+
+* **viewer:** keep images whole in PDF export and polish the critique screen ([#29](https://github.com/joe-allen/design-steering/issues/29)) ([39eb6e8](https://github.com/joe-allen/design-steering/commit/39eb6e8c4192137e045ed36c5cd2ea5722c56395))
+* **viewer:** tidy sidebar scrolling, pointer cursor, run list order a… ([#25](https://github.com/joe-allen/design-steering/issues/25)) ([c2c1038](https://github.com/joe-allen/design-steering/commit/c2c1038f06afb4a9910a8ea24cbc5b0911da99e6))
+
 ## [0.4.0](https://github.com/joe-allen/design-steering/compare/v0.3.0...v0.4.0) (2026-12-01)
 
 

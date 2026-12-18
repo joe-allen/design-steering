@@ -25,6 +25,16 @@
   initSession();
 </script>
 
+<div class="titlebar" data-tauri-drag-region>
+  <div class="titlebar-left" data-tauri-drag-region>
+    <button class="icon-btn" title="Toggle sidebar">⧉</button>
+    <button class="icon-btn" title="Back">‹</button>
+    <button class="icon-btn" title="Forward">›</button>
+  </div>
+  <div class="titlebar-right" data-tauri-drag-region>
+    <button class="icon-btn">⚙︎</button>
+  </div>
+</div>
 <div class="layout">
   <aside class="sidebar">
     <div class="brand">
@@ -137,7 +147,7 @@
     display: grid;
     grid-template-columns: 224px 1fr;
     gap: 24px;
-    block-size: 100vh;
+    block-size: calc(100vh - 44px);
     padding: 24px;
     box-sizing: border-box;
     overflow: hidden;
@@ -215,5 +225,32 @@
     overflow: hidden;
     border-radius: calc(var(--radius) * 4);
     background: var(--muted);
+  }
+
+  .titlebar {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 80px; /* room for the traffic lights */
+    padding-right: 12px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .titlebar-left {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    cursor: default;
+  }
+  .icon-btn:hover {
+    background: rgba(0, 0, 0, 0.06);
   }
 </style>

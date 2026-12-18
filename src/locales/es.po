@@ -114,3 +114,15 @@ msgstr "Mostrar el enlace del comentario"
 
 #~ msgid "Savsse"
 #~ msgstr ""
+
+#: src/App.svelte
+msgid "Toggle sidebar"
+msgstr ""
+
+#: src/App.svelte
+msgid "Back"
+msgstr ""
+
+#: src/App.svelte
+msgid "Forward"
+msgstr ""

@@ -15,7 +15,7 @@ describe('renderCritique', () => {
       [
         '# Design critique',
         '',
-        '<a href="./screens/1-frame-a.png"><img src="./screens/1-frame-a.png" alt="Frame 1" style="max-width: 700px;"></a>',
+        '<a href="./screens/1-frame-a.png"><img src="./screens/1-frame-a.png" alt="Frame 1" style="max-height: 700px;"></a>',
         '',
         '- [ ] **1**: Make this bigger [Resolved]',
       ].join('\n'),

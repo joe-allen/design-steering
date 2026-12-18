@@ -1,9 +1,9 @@
 <script>
   import { Button } from '$lib/components';
-  import { detectNode } from '../lib/api.js';
-  import { setButtonSoundsEnabled } from '../lib/button-sounds.js';
-  import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../lib/settings.js';
-  import { interfaceLanguage, selectLanguage } from '../lib/locale.svelte.js';
+  import { detectNode } from '$lib/api.js';
+  import { setButtonSoundsEnabled } from '$lib/button-sounds.js';
+  import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '$lib/settings.js';
+  import { interfaceLanguage, selectLanguage } from '$lib/locale.svelte.js';
 
   // Language names stay in their own language regardless of the active catalog.
   const LANGUAGE_NAMES = { en: /* @wc-ignore */ 'English', es: /* @wc-ignore */ 'Español' };

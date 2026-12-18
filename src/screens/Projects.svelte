@@ -1,7 +1,7 @@
 <script>
   import { Button, NewProject, ProjectView } from '$lib/components';
-  import { filterProjects, listProjects, projectName, removeProject } from '../lib/projects.js';
-  import { refreshNavigation, session, showProject } from '../lib/session.svelte.js';
+  import { filterProjects, listProjects, projectName, removeProject } from '$lib/projects.js';
+  import { refreshNavigation, session, showProject } from '$lib/session.svelte.js';
 
   let projects = $state([]);
   let query = $state('');

@@ -187,7 +187,7 @@ h1 {
   flex: 1;
   min-block-size: 0;
   overflow: auto;
-  padding: 32px;
+  padding: 0 32px 32px;
   scrollbar-width: thin;
   scrollbar-gutter: stable;
   scrollbar-color: var(--muted-foreground) var(--muted);

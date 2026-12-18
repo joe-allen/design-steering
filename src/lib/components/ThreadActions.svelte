@@ -76,7 +76,7 @@
     {#if editable}
       <Button
         size="xs"
-        class="ms-1 bg-foreground text-background"
+        class="ms-1 bg-foreground hover:bg-foreground/80 text-background"
         disabled={Boolean(session.actionsError)}
         onclick={() => openReplyEditor(thread.rootId)}
       >

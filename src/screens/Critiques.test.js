@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { disk } from '../test/fake-store.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('../test/fake-store.js'));
-vi.mock('../lib/api.js', () => ({
+vi.mock('$lib/api.js', () => ({
   detectNode: vi.fn(),
   startRun: vi.fn(),
   listRuns: vi.fn(),
@@ -22,8 +22,8 @@ vi.mock('../lib/api.js', () => ({
   deleteAllRuns: vi.fn(),
 }));
 
-const { deleteAllRuns, deleteRun, listRuns, readRun } = await import('../lib/api.js');
-const { session } = await import('../lib/session.svelte.js');
+const { deleteAllRuns, deleteRun, listRuns, readRun } = await import('$lib/api.js');
+const { session } = await import('$lib/session.svelte.js');
 const { default: History } = await import('./Critiques.svelte');
 
 const at = (iso) => new Date(iso).getTime();
@@ -45,7 +45,7 @@ beforeEach(() => {
   Object.assign(session, {
     screen: 'critiques',
     run: null,
-    newPage: false,
+    formOpen: false,
     draft: { pageUrl: '', runName: '' },
     running: false,
     step: null,

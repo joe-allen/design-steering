@@ -1,8 +1,8 @@
 <script>
   import { Button } from '$lib/components';
-  import { listRuns } from '../lib/api.js';
-  import { filterRuns, formatDate } from '../lib/history.js';
-  import { openRun, removeAllRuns, removeRun, session } from '../lib/session.svelte.js';
+  import { listRuns } from '$lib/api.js';
+  import { filterRuns, formatDate } from '$lib/history.js';
+  import { openRun, removeAllRuns, removeRun, session } from '$lib/session.svelte.js';
 
   let runs = $state([]);
   let loaded = $state(false);

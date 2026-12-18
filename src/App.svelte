@@ -13,34 +13,45 @@
     openProjectFromSidebar,
     openRunFromSidebar,
     session,
-  } from './lib/session.svelte.js';
-  import { projectName } from './lib/projects.js';
+  } from '$lib/session.svelte.js';
+  import { projectName } from '$lib/projects.js';
   import { Button } from '$lib/components';
   import logo from '../ui-design/logo.svg';
 
   const onProjects = $derived(session.screen === 'projects');
   const projectsHeadingActive = $derived(onProjects && !session.projectPath && !session.creatingProject);
-  const runActive = (run) => session.screen === 'critique' && !session.newPage && session.run?.id === run.id;
+  const runActive = (run) => session.screen === 'critique' && !session.formOpen && session.run?.id === run.id;
 
   initSession();
 </script>
 
-<div class="titlebar" data-tauri-drag-region>
-  <div class="titlebar-left" data-tauri-drag-region>
-    <!-- @wc-ignore -->
-    <button class="icon-btn" title="Toggle sidebar">⧉</button>
-    <!-- @wc-ignore -->
-    <button class="icon-btn" title="Back">‹</button>
-    <!-- @wc-ignore -->
-    <button class="icon-btn" title="Forward">›</button>
-  </div>
-  <div class="titlebar-right" data-tauri-drag-region>
-    <button class="icon-btn">⚙︎</button>
-  </div>
-</div>
 <div class="layout">
   <aside class="sidebar">
     <div class="brand">
+      <!-- <div class="titlebar" data-tauri-drag-region>
+          <div class="titlebar-left" data-tauri-drag-region>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="self-start aria-[current=page]:bg-secondary"
+              aria-label="Settings"
+              aria-current={session.screen === 'settings' ? 'page' : undefined}
+              onclick={() => navigateTo('settings')}
+            >
+              <PanelLeft class="text-foreground" strokeWidth={2} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="self-start aria-[current=page]:bg-secondary"
+              aria-label="Settings"
+              aria-current={session.screen === 'settings' ? 'page' : undefined}
+              onclick={() => navigateTo('settings')}
+            >
+              <Cog class="text-foreground" strokeWidth={1.5} />
+            </Button>
+          </div>
+        </div> -->
       <img class="logo" src={logo} alt="" width="92" height="92" />
       <!-- @wc-ignore -->
       <span class="brand-name font-sans">Design<br />Steering</span>
@@ -149,9 +160,9 @@
   .layout {
     display: grid;
     grid-template-columns: 224px 1fr;
-    gap: 24px;
-    block-size: calc(100vh - 44px);
-    padding: 24px;
+    gap: 24px 12px;
+    block-size: 100vh;
+    padding: 24px 24px;
     box-sizing: border-box;
     overflow: hidden;
   }
@@ -167,6 +178,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
+    padding-block-start: 24px;
     margin-block-end: 2rem;
   }
 
@@ -224,36 +236,25 @@
   .panel {
     position: relative;
     min-block-size: 0;
-    max-block-size: calc(100vh - 48px);
+    max-block-size: 100vh;
     overflow: hidden;
     border-radius: calc(var(--radius) * 4);
     background: var(--muted);
   }
 
-  .titlebar {
-    height: 44px;
+  /* .titlebar {
+    height: 32px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-left: 80px; /* room for the traffic lights */
-    padding-right: 12px;
+    padding-left: 112px;
+    padding-right: 24px;
     user-select: none;
     -webkit-user-select: none;
   }
   .titlebar-left {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     align-items: center;
-  }
-  .icon-btn {
-    width: 28px;
-    height: 28px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    cursor: default;
-  }
-  .icon-btn:hover {
-    background: rgba(0, 0, 0, 0.06);
-  }
+  } */
 </style>

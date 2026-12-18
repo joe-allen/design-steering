@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { disk } from '../test/fake-store.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('../test/fake-store.js'));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }));
-vi.mock('../lib/api.js', () => ({
+vi.mock('$lib/api.js', () => ({
   detectNode: vi.fn(),
   startRun: vi.fn(),
   savePartialExport: vi.fn(),
@@ -44,11 +45,11 @@ const {
   discardAction,
   retryUncertain,
   pushRun,
-} = await import('../lib/api.js');
-const { initSession, openRun, session, removeRun } = await import('../lib/session.svelte.js');
+} = await import('$lib/api.js');
+const { initSession, openCritiqueForm, openRun, session, removeRun } = await import('$lib/session.svelte.js');
 const { default: CritiqueScreen } = await import('./CritiqueScreen.svelte');
 const { default: Critiques } = await import('./Critiques.svelte');
-const { applyLanguage, selectLanguage } = await import('../lib/locale.svelte.js');
+const { applyLanguage, selectLanguage } = await import('$lib/locale.svelte.js');
 
 const PAGE_A = 'https://www.figma.com/design/A/f?node-id=1-1';
 const PAGE_B = 'https://www.figma.com/design/B/f?node-id=2-2';
@@ -78,7 +79,7 @@ function resetSession() {
     run: null,
     pendingCandidate: null,
     syncPrompt: null,
-    newPage: false,
+    formOpen: false,
     draft: { pageUrl: '', runName: '' },
     running: false,
     step: null,
@@ -213,7 +214,6 @@ describe('page input form', () => {
     expect(screen.getByText(/Comment in home-design-critique \[Resolved\]/)).toBeTruthy();
     expect(button('Sync')).toBeTruthy();
     expect(button('Download markdown')).toBeTruthy();
-    expect(button('New page')).toBeTruthy();
     expect(screen.queryByText(/figd_secret/)).toBeNull();
   });
 
@@ -254,7 +254,6 @@ describe('page input form', () => {
     expect(await screen.findByRole('heading', { name: 'Review partial export' })).toBeTruthy();
     expect(screen.getByText(/The existing run was kept.*creates a new run/)).toBeTruthy();
     expect(button('Sync').disabled).toBe(true);
-    expect(button('New page').disabled).toBe(true);
     expect(button('Unlock critique').disabled).toBe(true);
     expect(screen.getByText(/Comment in home-design-critique/)).toBeTruthy();
 
@@ -462,7 +461,20 @@ describe('image viewer', () => {
   });
 });
 
-describe('toolbar and New page', () => {
+describe('toolbar and the critique form', () => {
+  test('the toolbar shows the run title without adding a second heading', async () => {
+    session.run = { ...RUN, source: { pageUrl: PAGE_A, runName: 'home', title: 'Home page' } };
+    const view = render(CritiqueScreen);
+
+    expect(view.container.querySelector('.toolbar__title').textContent).toBe('Home page');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    view.unmount();
+    session.run = RUN;
+    render(CritiqueScreen);
+    expect(document.querySelector('.toolbar__title').textContent).toBe('Design critique');
+  });
+
   test('the download menu exports in the chosen format, and the button repeats it', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     session.run = RUN;
@@ -526,34 +538,34 @@ describe('toolbar and New page', () => {
     await userEvent.click(button('Sync'));
 
     expect((await screen.findByRole('status')).textContent).toContain('Generating the critique');
-    for (const name of ['Get critique', 'Sync', 'New page', 'Download markdown', 'Back to critique']) {
+    for (const name of ['Get critique', 'Sync', 'Download markdown', 'Back to critique']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
 
     finish(completed(RUN.id));
     await screen.findByRole('heading', { name: 'Refreshed' });
     expect(button('Sync')).toBeTruthy();
-    expect(button('New page')).toBeTruthy();
   });
 
-  test('Sync on a run with no recorded page says to use New page', async () => {
+  test('Sync on a run with no recorded page says to use New critique', async () => {
     session.run = makeRun('old-design-critique', null);
     render(CritiqueScreen);
     await userEvent.click(button('Sync'));
-    expect((await screen.findByRole('alert')).textContent).toContain('Use New page');
+    expect((await screen.findByRole('alert')).textContent).toContain('Use New critique');
     expect(startRun).not.toHaveBeenCalled();
   });
 
-  test('New page shows the form with only Back to critique; Back returns the same critique without fetching', async () => {
+  test('opening the form over a critique shows only Back to critique; Back returns the same critique without fetching', async () => {
     session.run = RUN;
     session.draft = { pageUrl: PAGE_B, runName: 'typed' };
     render(CritiqueScreen);
 
-    await userEvent.click(button('New page'));
+    await openCritiqueForm();
+    await tick();
     expect(urlInput().value).toBe(PAGE_B);
     expect(nameInput().value).toBe('');
     expect(button('Back to critique')).toBeTruthy();
-    for (const name of ['New page', 'Sync', 'Download markdown']) {
+    for (const name of ['Sync', 'Download markdown']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(screen.queryByText(/Comment in home-design-critique/)).toBeNull();
@@ -564,10 +576,11 @@ describe('toolbar and New page', () => {
     expect(startRun).not.toHaveBeenCalled();
   });
 
-  test('a failed new-page run keeps the form and values, and Back still returns to the earlier critique', async () => {
+  test('a failed run from the form keeps the form and values, and Back still returns to the earlier critique', async () => {
     session.run = RUN;
     render(CritiqueScreen);
-    await userEvent.click(button('New page'));
+    await openCritiqueForm();
+    await tick();
     await userEvent.clear(urlInput());
     await userEvent.type(urlInput(), PAGE_B);
     await userEvent.type(nameInput(), 'other');
@@ -582,10 +595,11 @@ describe('toolbar and New page', () => {
     expect(screen.getByText(/Comment in home-design-critique/)).toBeTruthy();
   });
 
-  test('a successful new-page run replaces the critique', async () => {
+  test('a successful run from the form replaces the critique', async () => {
     session.run = RUN;
     render(CritiqueScreen);
-    await userEvent.click(button('New page'));
+    await openCritiqueForm();
+    await tick();
     await userEvent.clear(urlInput());
     await userEvent.type(urlInput(), PAGE_B);
     vi.mocked(startRun).mockResolvedValue(completed('other-design-critique'));

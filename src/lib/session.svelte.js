@@ -43,7 +43,7 @@ export const session = $state({
   critiqueLayout: 'single',
   critiqueLayoutReady: false,
   critiqueLayoutSaving: false,
-  newPage: false,
+  formOpen: false,
   draft: { pageUrl: '', runName: '' },
   running: false,
   step: null,
@@ -220,7 +220,7 @@ async function displayRun(id) {
     // The folder and PNG names survive a replacement. Give this loaded snapshot its own
     // asset URLs, without invalidating them on layout, outbox, or screen changes.
     session.run = { ...run, assetVersion: `${Date.now()}-${version}` };
-    session.newPage = false;
+    session.formOpen = false;
     session.error = null;
     session.errorNeedsSettings = false;
     session.urlError = null;
@@ -357,7 +357,7 @@ export const getCritique = () => performRun(session.draft, { remember: true });
 export function syncRun() {
   const source = session.run?.source;
   if (!source?.pageUrl?.trim()) {
-    session.error = 'This run has no recorded page. Use New page to fetch a page.';
+    session.error = 'This run has no recorded page. Use New critique (+ beside Critiques) to fetch a page.';
     session.errorNeedsSettings = false;
     return;
   }
@@ -452,11 +452,11 @@ async function checkSync({ pageUrl, runName }, fromProject, approved = null) {
   await performRun({ pageUrl, runName }, { remember: false, replaceRunId, replaceOutboxRevision });
 }
 
-export async function startNewPage() {
+export async function openCritiqueForm() {
   if (session.pendingCandidate || session.syncPrompt || session.transitionBusy) return;
   if ((session.queueBusy || session.replyDrafts.some(needsDraftSave)) && !(await finishLocalChanges())) return;
   session.review = null;
-  session.newPage = true;
+  session.formOpen = true;
   session.draft.runName = '';
   session.error = null;
   session.errorNeedsSettings = false;
@@ -465,7 +465,7 @@ export async function startNewPage() {
 }
 
 export function backToCritique() {
-  session.newPage = false;
+  session.formOpen = false;
   session.error = null;
   session.errorNeedsSettings = false;
   session.urlError = null;
@@ -485,7 +485,7 @@ export async function removeRun(id) {
   if (session.run?.id === id) {
     clearActions();
     session.run = null;
-    session.newPage = false;
+    session.formOpen = false;
   }
   return null;
 }
@@ -503,7 +503,7 @@ export async function removeAllRuns() {
   refreshNavigation();
   clearActions();
   session.run = null;
-  session.newPage = false;
+  session.formOpen = false;
   session.draft.pageUrl = '';
   try {
     await forgetPage();
@@ -521,7 +521,7 @@ async function dropRunIfGone() {
   } catch {
     clearActions();
     session.run = null;
-    session.newPage = false;
+    session.formOpen = false;
   }
 }
 
@@ -836,7 +836,7 @@ export async function openProjectFromSidebar(path) {
 
 export async function newCritique() {
   await navigateTo('critique');
-  if (session.screen === 'critique') await startNewPage();
+  if (session.screen === 'critique') await openCritiqueForm();
 }
 
 export async function newProject() {

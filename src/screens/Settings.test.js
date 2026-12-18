@@ -5,13 +5,13 @@ import pkg from '../../package.json';
 import { disk, faults } from '../test/fake-store.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('../test/fake-store.js'));
-vi.mock('../lib/api.js', () => ({ detectNode: vi.fn() }));
-vi.mock('../lib/button-sounds.js', () => ({ setButtonSoundsEnabled: vi.fn() }));
+vi.mock('$lib/api.js', () => ({ detectNode: vi.fn() }));
+vi.mock('$lib/button-sounds.js', () => ({ setButtonSoundsEnabled: vi.fn() }));
 
-const { detectNode } = await import('../lib/api.js');
-const { setButtonSoundsEnabled } = await import('../lib/button-sounds.js');
+const { detectNode } = await import('$lib/api.js');
+const { setButtonSoundsEnabled } = await import('$lib/button-sounds.js');
 const { default: Settings } = await import('./Settings.svelte');
-const { applyLanguage } = await import('../lib/locale.svelte.js');
+const { applyLanguage } = await import('$lib/locale.svelte.js');
 
 beforeEach(() => {
   disk.clear();

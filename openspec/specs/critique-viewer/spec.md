@@ -70,7 +70,7 @@ With no critique loaded, the Critique screen SHALL show the page input form inst
 - **THEN** the Critique screen shows the form with an empty URL input and no "Back to critique" control
 
 ### Requirement: Rendered critique
-When a run finishes or is opened, the Critique screen SHALL show "New page", "Download markdown", and a context-sensitive Sync or Save action above the scrollable critique. It SHALL preserve the headings, paragraphs, checklist items, frame images and numbered pin circles in both modes. New critiques SHALL contain one checklist item per Figma thread, with its pin number linked to the root comment and replies nested below it.
+When a run finishes or is opened, the Critique screen SHALL show "Download markdown" and a context-sensitive Sync or Save action above the scrollable critique. It SHALL preserve the headings, paragraphs, checklist items, frame images and numbered pin circles in both modes. New critiques SHALL contain one checklist item per Figma thread, with its pin number linked to the root comment and replies nested below it.
 
 #### Scenario: Show the new run
 - **WHEN** a run succeeds
@@ -223,26 +223,26 @@ The Critiques list screen SHALL provide a search box that filters the list to en
 - **WHEN** the typed text matches no entry
 - **THEN** the list is empty and says no runs match
 
-### Requirement: New page
-The "New page" action SHALL show the page input form in place of the critique and its toolbar, with a "Back to critique" control that returns to the critique that was displayed. A run started from the form SHALL replace the displayed critique when it succeeds.
+### Requirement: Critique form over a displayed critique
+The "New critique" action (the + beside Critiques in the sidebar) SHALL show the page input form in place of the displayed critique and its toolbar, with a "Back to critique" control that returns to the critique that was displayed. A run started from the form SHALL replace the displayed critique when it succeeds.
 
 #### Scenario: Open the form
 - **GIVEN** a critique is displayed
-- **WHEN** the user clicks "New page"
+- **WHEN** the user clicks "New critique"
 - **THEN** the page input form is shown with a "Back to critique" control in place of the toolbar
 
 #### Scenario: Back to Comments
-- **GIVEN** the form was opened with "New page"
+- **GIVEN** the form was opened with "New critique" over a displayed critique
 - **WHEN** the user clicks "Back to critique"
 - **THEN** the previously displayed critique and its toolbar are shown again and nothing was fetched
 
-#### Scenario: New page run replaces the critique
-- **GIVEN** the form was opened with "New page" and a page URL and run name are entered
+#### Scenario: Run from the form replaces the critique
+- **GIVEN** the form was opened with "New critique" over a displayed critique and a page URL and run name are entered
 - **WHEN** the user clicks "Get critique" and the run succeeds
 - **THEN** the new run's critique is displayed
 
 #### Scenario: Failed run keeps the form
-- **GIVEN** the form was opened with "New page"
+- **GIVEN** the form was opened with "New critique" over a displayed critique
 - **WHEN** a run started from it fails
 - **THEN** the error is shown, the form keeps what the user entered, and "Back to critique" still returns to the earlier critique
 
@@ -265,11 +265,11 @@ The action, labeled "Sync" with the Figma logo beside the word, SHALL fetch the 
 #### Scenario: Run record unreadable
 - **GIVEN** the displayed run's record is missing or unreadable
 - **WHEN** the user clicks "Sync"
-- **THEN** no run starts and a message tells the user to use "New page"
+- **THEN** no run starts and a message tells the user to use "New critique"
 
 #### Scenario: Sync does not change the form
 - **GIVEN** a sync ran for a page other than the last-used one
-- **WHEN** the user later clicks "New page"
+- **WHEN** the user later clicks "New critique"
 - **THEN** the URL input holds the last page URL entered on the form, not the synced page
 
 ### Requirement: Confirm before a sync discards unsent work

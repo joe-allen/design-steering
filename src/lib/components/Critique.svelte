@@ -45,7 +45,7 @@
       {#if block.kind === 'screen'}
         <div class="frame">
           <!-- eslint-disable-next-line svelte/no-at-html-tags -->
-          {@html block.image}
+          <span class="e-frame__img">{@html block.image}</span>
           {@render threadList(block.list)}
         </div>
       {:else if block.kind === 'list'}
@@ -99,6 +99,19 @@
     line-height: 1.15;
   }
 
+  /* The toolbar shows the title on screen; the heading stays for screen readers and for print. */
+  @media screen {
+    .critique > :global(h1:first-child) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
   .critique :global(h2) {
     margin-block: 32px 12px;
     margin-inline: 0;
@@ -112,7 +125,7 @@
     block-size: auto;
     margin-block: 24px 12px;
     margin-inline: 0;
-    border-radius: var(--radius);
+    border-radius: calc(var(--radius-2xl) * 2);
     inline-size: 100%;
   }
 
@@ -122,7 +135,7 @@
     min-block-size: 0;
     padding: 0;
     border: 0;
-    border-radius: var(--radius);
+    border-radius: calc(var(--radius-2xl) * 2);
     background: none;
   }
 
@@ -189,6 +202,14 @@
     position: relative;
     display: block;
     inline-size: fit-content;
+  }
+
+  /* On the wrapper, not the img, so the pin overlay (inset: 0 fills the padding box) stays aligned. */
+  .e-frame__img :global(.screen-image) {
+    border: 8px solid var(--color-background);
+    border-radius: calc(var(--radius-4xl) * 2);
+    overflow: hidden;
+    box-shadow: 2px 4px 24px rgba(0, 0, 0, 0.15);
   }
 
   .image-viewer :global(img) {

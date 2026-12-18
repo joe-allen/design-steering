@@ -194,7 +194,8 @@ async function updateProjects(runId) {
   try {
     const paths = (await listProjects()).map((project) => project.path);
     if (paths.length === 0) return;
-    const updates = await updateLinkedProjects(runId, paths);
+    // A deleted or moved project folder is not worth a notice after every run.
+    const updates = (await updateLinkedProjects(runId, paths)).filter((update) => update.status !== 'missing-folder');
     session.projectUpdates = updates.length > 0 ? updates : null;
   } catch (error) {
     session.projectUpdates = [{ path: 'Projects', status: 'error', message: String(error) }];
@@ -268,6 +269,7 @@ async function performRun({ pageUrl, runName }, { remember, replaceRunId = null,
     }
 
     const runSettings = { ...settings, pageUrl: url, runName: runName.trim(), replaceRunId };
+    delete runSettings.sound;
     if (replaceRunId) runSettings.replaceOutboxRevision = replaceOutboxRevision;
     const outcome = await startRun(runSettings, (event) => {
       if (event.kind === 'step') session.step = event.step;

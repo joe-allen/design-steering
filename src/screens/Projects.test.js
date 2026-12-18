@@ -8,7 +8,7 @@ vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ onFocusChanged: (handler) => ((focus = handler), Promise.resolve(() => {})) }),
 }));
-vi.mock('../lib/api.js', () => ({
+vi.mock('$lib/api.js', () => ({
   listPages: vi.fn(),
   readProject: vi.fn(),
   saveProject: vi.fn(),
@@ -27,9 +27,9 @@ vi.mock('../lib/api.js', () => ({
 }));
 
 let focus;
-const api = await import('../lib/api.js');
+const api = await import('$lib/api.js');
 const { open } = await import('@tauri-apps/plugin-dialog');
-const { session } = await import('../lib/session.svelte.js');
+const { session } = await import('$lib/session.svelte.js');
 const { default: Projects } = await import('./Projects.svelte');
 
 const HOME = { pageUrl: 'https://www.figma.com/design/A/f?node-id=1-1', runName: 'home', title: 'Home' };

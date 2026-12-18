@@ -102,7 +102,7 @@ While a run is in progress the app SHALL show the scripts' output as it arrives 
 
 #### Scenario: Button disabled during run
 - **WHEN** a run is in progress
-- **THEN** the Critique screen shows a loading indicator and the current step in place of the page input form and the toolbar, so "Get critique", "Pull from Figma" and "New page" are unavailable until the run finishes or fails
+- **THEN** the Critique screen shows a loading indicator and the current step in place of the page input form and the toolbar, so "Get critique" and "Pull from Figma" are unavailable until the run finishes or fails
 
 ### Requirement: Token passed privately
 The app SHALL give the token to the scripts through the process environment and SHALL NOT place it on the command line.

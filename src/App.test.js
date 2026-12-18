@@ -3,14 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import App from './App.svelte';
 import { disk } from './test/fake-store.js';
-import { listRuns, readProject, readRun } from './lib/api.js';
-import { session } from './lib/session.svelte.js';
-import { applyLanguage } from './lib/locale.svelte.js';
+import { listRuns, readProject, readRun } from '$lib/api.js';
+import { session } from '$lib/session.svelte.js';
+import { applyLanguage } from '$lib/locale.svelte.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('./test/fake-store.js'));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }));
-vi.mock('./lib/api.js', () => ({
+vi.mock('$lib/api.js', () => ({
   detectNode: vi.fn(),
   startRun: vi.fn(),
   listRuns: vi.fn().mockResolvedValue([]),
@@ -42,7 +42,7 @@ beforeEach(() => {
   Object.assign(session, {
     screen: 'critique',
     run: null,
-    newPage: false,
+    formOpen: false,
     projectPath: null,
     creatingProject: false,
     recentRuns: [],

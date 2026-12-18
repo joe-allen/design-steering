@@ -123,3 +123,5 @@ msgstr "Reproducir sonidos de botones"
 msgid "Button sounds by <0>Josh Comeau</0>"
 msgstr "Sonidos de botones de <0>Josh Comeau</0>"
 
+#~ msgid "Design Steering"
+#~ msgstr ""

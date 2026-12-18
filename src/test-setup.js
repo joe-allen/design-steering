@@ -11,6 +11,13 @@ HTMLDialogElement.prototype.close = function () {
   this.open = false;
 };
 
+// JSDOM has no ResizeObserver, which Svelte's size bindings (bind:offsetHeight) need; it lays nothing out anyway.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 // Components render empty text until a catalog is loaded, as in main.js before mounting.
 import { beforeEach } from 'vitest';
 import { loadLocale } from 'wuchale/load-utils';

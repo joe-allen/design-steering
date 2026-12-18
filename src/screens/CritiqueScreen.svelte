@@ -10,11 +10,11 @@
     SyncLabel,
     SyncReplaceDialog,
   } from '$lib/components';
-  import { MoreHorizontal, ArrowDownToLine, SquarePen, Save, Columns2, Lock, ChevronLeft } from '$lib/icons';
-  import { copyRun } from '../lib/api.js';
-  import { playMenuSelectSound } from '../lib/button-sounds.js';
-  import { modal } from '../lib/modal.js';
-  import { projectName } from '../lib/projects.js';
+  import { MoreHorizontal, ArrowDownToLine, SquarePen, Columns2, Lock, ChevronLeft } from '$lib/icons';
+  import { copyRun } from '$lib/api.js';
+  import { playMenuSelectSound } from '$lib/button-sounds.js';
+  import { modal } from '$lib/modal.js';
+  import { projectName } from '$lib/projects.js';
   import {
     backToCritique,
     cancelPushReview,
@@ -30,11 +30,10 @@
     session,
     savePartialExport,
     discardPartialExport,
-    startNewPage,
     syncRun,
     toggleCritiqueLayout as updateLayout,
     unlockCritique,
-  } from '../lib/session.svelte.js';
+  } from '$lib/session.svelte.js';
 
   const skipReasons = {
     changed: 'its copy was changed',
@@ -60,6 +59,7 @@
   }
 
   let download_label = $state('md');
+  let toolbarBlockSize = $state(0);
 
   function downloadDocument(format = download_label) {
     if (format === 'pdf') window.print();
@@ -70,7 +70,17 @@
     playMenuSelectSound();
   }
 
-  const showForm = $derived(!session.run || session.newPage);
+  const runTitle = $derived(session.run?.source?.title || 'Design critique');
+
+  // macOS names a saved PDF after document.title, so track the open critique.
+  $effect(() => {
+    if (!session.run) return;
+    const previous = document.title;
+    document.title = runTitle;
+    return () => (document.title = previous);
+  });
+
+  const showForm = $derived(!session.run || session.formOpen);
   const readyCount = $derived(readyUpdateCount(session.outbox, session.replyDrafts));
 
   function threadLabel(rootId) {
@@ -102,335 +112,325 @@
   }
 </script>
 
-<section class="screen">
-  <div class="scroll">
-    {#if session.running}
-      <div class="center">
-        <div class="logo-loading">
-          <LoadingLogo />
-        </div>
-
-        <p class="muted" role="status">
-          {session.step === 'push'
-            ? 'Pushing changes to Figma...'
-            : session.step === 'generate'
-              ? 'Generating the critique...'
-              : 'Fetching comments from Figma...'}
-        </p>
+<!-- The sticky toolbar's height, so the grid layout's sticky comment lists stop below it. -->
+<section class="screen" style:--toolbar-block-size="{toolbarBlockSize}px">
+  {#if session.running}
+    <div class="center">
+      <div class="logo-loading">
+        <LoadingLogo />
       </div>
-    {:else}
-      {#if !session.running}
-        {#if showForm}
-          {#if session.run}
-            <div class="toolbar">
-              <div class="toolbar__start">
-                <Button disabled={Boolean(session.pendingCandidate)} onclick={backToCritique}>
-                  <ChevronLeft class="text-primary-foreground" strokeWidth={2} />Back to critique
-                </Button>
-              </div>
-            </div>
-          {/if}
-        {/if}
-      {/if}
-    {/if}
 
-    {#if session.error}
-      <div class="error" role="alert">
-        <p>{session.error}</p>
-        {#if session.errorNeedsSettings}
-          <Button variant="link" size="sm" onclick={() => navigateTo('settings')}>Open Settings</Button>
-        {/if}
-      </div>
-    {:else if session.running}
-      <pre class="log text-muted" aria-label="Output">{session.log.join('\n')}</pre>
-    {/if}
-    {#if session.notice}<pre class="log muted" aria-label="Output">{session.notice}</pre>{/if}
-    {#if session.projectUpdates}
-      {@const updated = session.projectUpdates.filter((update) => update.status === 'updated')}
-      {@const skipped = session.projectUpdates.filter((update) => update.status !== 'updated')}
-      <div class="project-notice" role="status" aria-label="Linked projects">
-        {#if updated.length}
-          <p>Updated in {updated.map((update) => projectName(update.path)).join(', ')}.</p>
-        {/if}
-        {#each skipped as update (update.path)}
-          <p>Skipped {projectName(update.path)}: {skipReason(update)}</p>
-        {/each}
-        <Button variant="link" size="sm" onclick={dismissProjectUpdates}>Dismiss</Button>
-      </div>
-    {/if}
-
-    {#if session.pendingCandidate}
-      <section class="partial-decision" aria-labelledby="partial-decision-heading">
-        <h2 id="partial-decision-heading">Review partial export</h2>
-        {#if session.pendingCandidate.fromSync}
-          <p>
-            Sync found a partial export. {session.pendingCandidate.replaceRunId ? 'The existing run was kept. ' : ''}
-            Saving this export creates a new run.
-          </p>
-        {/if}
-        <p>
-          {session.pendingCandidate.summary.confirmedThreads} confirmed threads. The scan could not check the whole page,
-          so additional comments might be missing.
-        </p>
-        {#if session.pendingCandidate.summary.unreadable.length}
-          <h3>Unreadable branches</h3>
-          <ul>
-            {#each session.pendingCandidate.summary.unreadable as branch (`unreadable:${branch.id}`)}
-              <li>{branchPath(branch)}</li>
-            {/each}
-          </ul>
-        {/if}
-        {#if session.pendingCandidate.summary.unexamined.length}
-          <h3>Not examined</h3>
-          <ul>
-            {#each session.pendingCandidate.summary.unexamined as branch (`unexamined:${branch.id}`)}
-              <li>{branchPath(branch)}</li>
-            {/each}
-          </ul>
-        {/if}
-        <div class="partial-decision__actions">
-          <Button disabled={session.running} onclick={savePartialExport}>Save partial export</Button>
-          <Button variant="ghost" disabled={session.running} onclick={discardPartialExport}>Discard</Button>
-        </div>
-      </section>
-    {/if}
-
+      <p class="muted" role="status">
+        {session.step === 'push'
+          ? 'Pushing changes to Figma...'
+          : session.step === 'generate'
+            ? 'Generating the critique...'
+            : 'Fetching comments from Figma...'}
+      </p>
+    </div>
+  {:else}
     {#if !session.running}
       {#if showForm}
-        <form class="center page-form" onsubmit={(event) => (event.preventDefault(), getCritique())}>
-          <label>
-            <span>Page URL (Figma)</span>
-            <input
-              type="text"
-              bind:value={session.draft.pageUrl}
-              aria-invalid={session.urlError ? 'true' : undefined}
-              placeholder="https://www.figma.com/design/…?node-id=…"
-            />
-            {#if session.urlError}
-              <span class="field-error" role="alert">{session.urlError}</span>
-            {/if}
-          </label>
-          <label>
-            <span>Page name</span>
-            <input
-              type="text"
-              bind:value={session.draft.runName}
-              autocapitalize="none"
-              autocorrect="off"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Defaults to Figma's page name"
-            />
-          </label>
-          <Button type="submit" class="mt-4 self-end" disabled={Boolean(session.pendingCandidate)}>Get critique</Button>
-        </form>
-      {:else}
-        <div class="toolbar">
-          <div class="toolbar__start">
-            <Button
-              disabled={session.queueBusy || Boolean(session.review) || Boolean(session.pendingCandidate)}
-              onclick={startNewPage}
-            >
-              New page
-            </Button>
-            <div class="download">
-              <ButtonGroup.Root>
-                <Button
-                  onclick={() => downloadDocument()}
-                  aria-label={download_label === 'pdf' ? 'Download PDF' : 'Download markdown'}
-                >
-                  <ArrowDownToLine strokeWidth={2} class="text-primary-foreground" />
-                  {download_label.toUpperCase()}
-                </Button>
-                <DropdownMenu.Root>
-                  <DropdownMenu.Trigger>
-                    {#snippet child({ props })}
-                      <Button {...props} class="pointer-events-auto" aria-label="More Options">
-                        <MoreHorizontal />
-                      </Button>
-                    {/snippet}
-                  </DropdownMenu.Trigger>
-                  <DropdownMenu.Content align="end" class="w-1/4 min-w-32">
-                    <DropdownMenu.RadioGroup bind:value={download_label}>
-                      <DropdownMenu.RadioItem
-                        onSelect={() => downloadDocument('md')}
-                        closeOnSelect
-                        onclick={linkSound}
-                        value="md"
-                      >
-                        MD
-                      </DropdownMenu.RadioItem>
-                      <DropdownMenu.RadioItem
-                        onSelect={() => downloadDocument('pdf')}
-                        closeOnSelect
-                        onclick={linkSound}
-                        value="pdf"
-                      >
-                        PDF
-                      </DropdownMenu.RadioItem>
-                    </DropdownMenu.RadioGroup>
-                  </DropdownMenu.Content>
-                </DropdownMenu.Root>
-              </ButtonGroup.Root>
+        {#if session.run}
+          <div class="toolbar">
+            <div class="toolbar__start">
+              <Button disabled={Boolean(session.pendingCandidate)} onclick={backToCritique}>
+                <ChevronLeft class="text-primary-foreground" strokeWidth={2} />Back to critique
+              </Button>
             </div>
           </div>
-          <div class="toolbar__end">
-            <Button
-              class="layout-toggle"
-              aria-label="Two-column layout"
-              aria-pressed={session.critiqueLayout === 'grid'}
-              title="Two-column layout (stacks when the content is 1024px wide or narrower)"
-              disabled={!session.critiqueLayoutReady || session.critiqueLayoutSaving}
-              onclick={updateLayout}
-            >
-              <Columns2 class="preview-icon text-primary-foreground" strokeWidth={2} />
-            </Button>
-            {#if session.unlocked && readyCount}
-              <Button
-                disabled={session.transitionBusy || Boolean(session.review) || Boolean(session.pendingCandidate)}
-                onclick={reviewPush}
-              >
-                <Save class="text-primary-foreground" strokeWidth={2} />
-                <span class="sr-only">Save</span>
-                <!-- A literal space keeps the accessible name "Save 1 update"; Svelte drops whitespace here. -->
-                <!-- eslint-disable-next-line svelte/no-useless-mustaches -->
-                {' '}{readyCount}
-                {readyCount === 1 ? 'update' : 'updates'}
-              </Button>
-            {:else}
-              <Button
-                disabled={session.queueBusy ||
-                  session.transitionBusy ||
-                  Boolean(session.review) ||
-                  Boolean(session.pendingCandidate)}
-                onclick={syncRun}
-              >
-                <SyncLabel />
-              </Button>
-            {/if}
-            {#if !session.unlocked}
-              <Button
-                aria-label="Unlock critique"
-                aria-pressed={session.unlocked}
-                disabled={session.unlocked ||
-                  session.actionsLoading ||
-                  !session.threadInfo ||
-                  !session.outbox ||
-                  Boolean(session.actionsError) ||
-                  session.transitionBusy ||
-                  Boolean(session.review) ||
-                  Boolean(session.pendingCandidate)}
-                onclick={unlockCritique}
-              >
-                <SquarePen class="text-primary-foreground" strokeWidth={2} />
-                Edit
-              </Button>
-            {:else}
-              <Button
-                aria-label="Lock critique"
-                aria-pressed={!session.unlocked}
-                disabled={!session.unlocked ||
-                  session.transitionBusy ||
-                  Boolean(session.review) ||
-                  Boolean(session.pendingCandidate)}
-                onclick={lockCritique}
-              >
-                <Lock class="text-primary-foreground" strokeWidth={2} />
-                Lock
-              </Button>
-            {/if}
-          </div>
-        </div>
-        {#if session.run.partial}
-          <p class="partial-label" role="status">Partial export</p>
-        {/if}
-        <div class="scroll critique-container">
-          {#if session.actionsLoading}
-            <p class="muted" role="status">Loading thread actions...</p>
-          {:else if session.actionsError}
-            <p class="muted" role="status">{session.actionsError}</p>
-          {/if}
-          {#key session.run.id}
-            <Critique
-              markdown={session.run.markdown}
-              renderOptions={{
-                runDir: session.run.dir,
-                pins: session.run.pins,
-                assetVersion: session.run.assetVersion,
-              }}
-              layout={session.critiqueLayout}
-              threadInfo={session.threadInfo}
-              outbox={session.outbox}
-            />
-          {/key}
-        </div>
-        {#if session.review}
-          <dialog
-            {@attach modal}
-            class="review"
-            aria-labelledby="review-heading"
-            oncancel={cancelPushReview}
-            onclick={dismissReviewOnOutsideClick}
-          >
-            <h2 id="review-heading">Review changes</h2>
-
-            <ul>
-              {#each session.review.actions as action (action.id)}
-                <li>
-                  <strong>{threadLabel(action.rootId)}</strong>
-                  <span class="lowercase">
-                    {action.kind === 'reply' ? 'Reply' : 'Done mark'}
-                  </span>
-                  {#if action.kind === 'reply'}
-                    <p class="reply-text">{action.text}</p>
-                  {/if}
-                </li>
-              {/each}
-            </ul>
-
-            <p class="muted">
-              Changes will be sent to <a href={session.review.destination} onclick={openDestination}>Figma</a> using the account
-              associated with the token saved in Settings.
-            </p>
-            <div class="review-buttons">
-              <Button onclick={confirmPush}>
-                Send to <svg
-                  width="440"
-                  height="640"
-                  viewBox="0 0 440 640"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <title>Figma</title>
-                  <path
-                    d="M20 520C20 464.772 64.772 420 120 420H220V520C220 575.228 175.228 620 120 620C64.772 620 20 575.228 20 520Z"
-                    fill="#24CB71"
-                  />
-                  <path
-                    d="M220 20V220H320C375.228 220 420 175.228 420 120C420 64.772 375.228 20 320 20H220Z"
-                    fill="#FF7237"
-                  />
-                  <path
-                    d="M319.167 420C374.395 420 419.167 375.228 419.167 320C419.167 264.772 374.395 220 319.167 220C263.939 220 219.167 264.772 219.167 320C219.167 375.228 263.939 420 319.167 420Z"
-                    fill="#00B6FF"
-                  />
-                  <path
-                    d="M20 120C20 175.228 64.772 220 120 220H220V20H120C64.772 20 20 64.772 20 120Z"
-                    fill="#FF3737"
-                  />
-                  <path
-                    d="M20 320C20 375.228 64.772 420 120 420H220V220H120C64.772 220 20 264.772 20 320Z"
-                    fill="#874FFF"
-                  />
-                </svg>
-              </Button>
-              <Button variant="ghost" onclick={cancelPushReview}>Cancel</Button>
-            </div>
-          </dialog>
         {/if}
       {/if}
     {/if}
-  </div>
+  {/if}
+
+  {#if session.error}
+    <div class="error" role="alert">
+      <p>{session.error}</p>
+      {#if session.errorNeedsSettings}
+        <Button variant="link" size="sm" onclick={() => navigateTo('settings')}>Open Settings</Button>
+      {/if}
+    </div>
+  {:else if session.running}
+    <pre class="log text-muted" aria-label="Output">{session.log.join('\n')}</pre>
+  {/if}
+  {#if session.notice}<pre class="log muted" aria-label="Output">{session.notice}</pre>{/if}
+  {#if session.projectUpdates}
+    {@const updated = session.projectUpdates.filter((update) => update.status === 'updated')}
+    {@const skipped = session.projectUpdates.filter((update) => update.status !== 'updated')}
+    <div class="project-notice" role="status" aria-label="Linked projects">
+      {#if updated.length}
+        <p>Updated in {updated.map((update) => projectName(update.path)).join(', ')}.</p>
+      {/if}
+      {#each skipped as update (update.path)}
+        <p>Skipped {projectName(update.path)}: {skipReason(update)}</p>
+      {/each}
+      <Button variant="link" size="sm" onclick={dismissProjectUpdates}>Dismiss</Button>
+    </div>
+  {/if}
+
+  {#if session.pendingCandidate}
+    <section class="partial-decision" aria-labelledby="partial-decision-heading">
+      <h2 id="partial-decision-heading">Review partial export</h2>
+      {#if session.pendingCandidate.fromSync}
+        <p>
+          Sync found a partial export. {session.pendingCandidate.replaceRunId ? 'The existing run was kept. ' : ''}
+          Saving this export creates a new run.
+        </p>
+      {/if}
+      <p>
+        {session.pendingCandidate.summary.confirmedThreads} confirmed threads. The scan could not check the whole page, so
+        additional comments might be missing.
+      </p>
+      {#if session.pendingCandidate.summary.unreadable.length}
+        <h3>Unreadable branches</h3>
+        <ul>
+          {#each session.pendingCandidate.summary.unreadable as branch (`unreadable:${branch.id}`)}
+            <li>{branchPath(branch)}</li>
+          {/each}
+        </ul>
+      {/if}
+      {#if session.pendingCandidate.summary.unexamined.length}
+        <h3>Not examined</h3>
+        <ul>
+          {#each session.pendingCandidate.summary.unexamined as branch (`unexamined:${branch.id}`)}
+            <li>{branchPath(branch)}</li>
+          {/each}
+        </ul>
+      {/if}
+      <div class="partial-decision__actions">
+        <Button disabled={session.running} onclick={savePartialExport}>Save partial export</Button>
+        <Button variant="ghost" disabled={session.running} onclick={discardPartialExport}>Discard</Button>
+      </div>
+    </section>
+  {/if}
+
+  {#if !session.running}
+    {#if showForm}
+      <form class="center page-form" onsubmit={(event) => (event.preventDefault(), getCritique())}>
+        <label>
+          <span>Page URL (Figma)</span>
+          <input
+            type="text"
+            bind:value={session.draft.pageUrl}
+            aria-invalid={session.urlError ? 'true' : undefined}
+            placeholder="https://www.figma.com/design/…?node-id=…"
+          />
+          {#if session.urlError}
+            <span class="field-error" role="alert">{session.urlError}</span>
+          {/if}
+        </label>
+        <label>
+          <span>Page name</span>
+          <input
+            type="text"
+            bind:value={session.draft.runName}
+            autocapitalize="none"
+            autocorrect="off"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Defaults to Figma's page name"
+          />
+        </label>
+        <Button type="submit" class="mt-4 self-end" disabled={Boolean(session.pendingCandidate)}>Get critique</Button>
+      </form>
+    {:else}
+      <div class="toolbar" bind:offsetHeight={toolbarBlockSize}>
+        <div class="toolbar__start">
+          <!-- A visual copy only: the critique's own h1 stays the single accessible heading. -->
+          <p class="toolbar__title" aria-hidden="true">{runTitle}</p>
+        </div>
+        <div class="toolbar__end">
+          <Button
+            class="layout-toggle"
+            aria-label="Two-column layout"
+            aria-pressed={session.critiqueLayout === 'grid'}
+            title="Two-column layout (stacks when the content is 1024px wide or narrower)"
+            disabled={!session.critiqueLayoutReady || session.critiqueLayoutSaving}
+            onclick={updateLayout}
+          >
+            <Columns2 class="preview-icon text-primary-foreground" strokeWidth={2} />
+          </Button>
+          <ButtonGroup.Root>
+            <Button
+              onclick={() => downloadDocument()}
+              aria-label={download_label === 'pdf' ? 'Download PDF' : 'Download markdown'}
+            >
+              <ArrowDownToLine strokeWidth={2} class="text-primary-foreground" />
+              {download_label.toUpperCase()}
+            </Button>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger>
+                {#snippet child({ props })}
+                  <Button {...props} class="pointer-events-auto" aria-label="More Options">
+                    <MoreHorizontal />
+                  </Button>
+                {/snippet}
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Content align="end" class="w-1/4 min-w-32">
+                <DropdownMenu.RadioGroup bind:value={download_label}>
+                  <DropdownMenu.RadioItem
+                    onSelect={() => downloadDocument('md')}
+                    closeOnSelect
+                    onclick={linkSound}
+                    value="md"
+                  >
+                    MD
+                  </DropdownMenu.RadioItem>
+                  <DropdownMenu.RadioItem
+                    onSelect={() => downloadDocument('pdf')}
+                    closeOnSelect
+                    onclick={linkSound}
+                    value="pdf"
+                  >
+                    PDF
+                  </DropdownMenu.RadioItem>
+                </DropdownMenu.RadioGroup>
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
+          </ButtonGroup.Root>
+          {#if session.unlocked && readyCount}
+            <Button
+              disabled={session.transitionBusy || Boolean(session.review) || Boolean(session.pendingCandidate)}
+              onclick={reviewPush}
+            >
+              <!-- <Save class="text-primary-foreground" strokeWidth={2} /> -->
+              Save
+              <!-- A literal space keeps the accessible name "Save 1 update"; Svelte drops whitespace here. -->
+              <!-- eslint-disable-next-line svelte/no-useless-mustaches -->
+              {' '}{readyCount}
+              {readyCount === 1 ? 'update' : 'updates'}
+            </Button>
+          {:else}
+            <Button
+              disabled={session.queueBusy ||
+                session.transitionBusy ||
+                Boolean(session.review) ||
+                Boolean(session.pendingCandidate)}
+              onclick={syncRun}
+            >
+              <SyncLabel />
+            </Button>
+          {/if}
+          {#if !session.unlocked}
+            <Button
+              aria-label="Unlock critique"
+              aria-pressed={session.unlocked}
+              disabled={session.unlocked ||
+                session.actionsLoading ||
+                !session.threadInfo ||
+                !session.outbox ||
+                Boolean(session.actionsError) ||
+                session.transitionBusy ||
+                Boolean(session.review) ||
+                Boolean(session.pendingCandidate)}
+              onclick={unlockCritique}
+            >
+              <SquarePen class="text-primary-foreground" strokeWidth={2} />
+              Reply
+            </Button>
+          {:else}
+            <Button
+              aria-label="Lock critique"
+              aria-pressed={!session.unlocked}
+              disabled={!session.unlocked ||
+                session.transitionBusy ||
+                Boolean(session.review) ||
+                Boolean(session.pendingCandidate)}
+              onclick={lockCritique}
+            >
+              <Lock class="text-primary-foreground" strokeWidth={2} />
+              Lock
+            </Button>
+          {/if}
+        </div>
+      </div>
+      {#if session.run.partial}
+        <p class="partial-label" role="status">Partial export</p>
+      {/if}
+      <div class="scroll critique-container">
+        {#if session.actionsLoading}
+          <p class="muted" role="status">Loading thread actions...</p>
+        {:else if session.actionsError}
+          <p class="muted" role="status">{session.actionsError}</p>
+        {/if}
+        {#key session.run.id}
+          <Critique
+            markdown={session.run.markdown}
+            renderOptions={{
+              runDir: session.run.dir,
+              pins: session.run.pins,
+              assetVersion: session.run.assetVersion,
+            }}
+            layout={session.critiqueLayout}
+            threadInfo={session.threadInfo}
+            outbox={session.outbox}
+          />
+        {/key}
+      </div>
+      {#if session.review}
+        <dialog
+          {@attach modal}
+          class="review"
+          aria-labelledby="review-heading"
+          oncancel={cancelPushReview}
+          onclick={dismissReviewOnOutsideClick}
+        >
+          <h2 id="review-heading">Review changes</h2>
+
+          <ul>
+            {#each session.review.actions as action (action.id)}
+              <li>
+                <strong>{threadLabel(action.rootId)}</strong>
+                <span class="lowercase">
+                  {action.kind === 'reply' ? 'Reply' : 'Done mark'}
+                </span>
+                {#if action.kind === 'reply'}
+                  <p class="reply-text">{action.text}</p>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+
+          <p class="muted">
+            Changes will be sent to <a href={session.review.destination} onclick={openDestination}>Figma</a> using the account
+            associated with the token saved in Settings.
+          </p>
+          <div class="review-buttons">
+            <Button onclick={confirmPush}>
+              Send to <svg
+                width="440"
+                height="640"
+                viewBox="0 0 440 640"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <title>Figma</title>
+                <path
+                  d="M20 520C20 464.772 64.772 420 120 420H220V520C220 575.228 175.228 620 120 620C64.772 620 20 575.228 20 520Z"
+                  fill="#24CB71"
+                />
+                <path
+                  d="M220 20V220H320C375.228 220 420 175.228 420 120C420 64.772 375.228 20 320 20H220Z"
+                  fill="#FF7237"
+                />
+                <path
+                  d="M319.167 420C374.395 420 419.167 375.228 419.167 320C419.167 264.772 374.395 220 319.167 220C263.939 220 219.167 264.772 219.167 320C219.167 375.228 263.939 420 319.167 420Z"
+                  fill="#00B6FF"
+                />
+                <path d="M20 120C20 175.228 64.772 220 120 220H220V20H120C64.772 20 20 64.772 20 120Z" fill="#FF3737" />
+                <path
+                  d="M20 320C20 375.228 64.772 420 120 420H220V220H120C64.772 220 20 264.772 20 320Z"
+                  fill="#874FFF"
+                />
+              </svg>
+            </Button>
+            <Button variant="ghost" onclick={cancelPushReview}>Cancel</Button>
+          </div>
+        </dialog>
+      {/if}
+    {/if}
+  {/if}
 </section>
 
 {#if session.syncPrompt && !session.syncPrompt.fromProject}
@@ -438,10 +438,6 @@
 {/if}
 
 <style>
-  .download {
-    display: flex;
-  }
-
   /* It sits inside the screen's real scroller. As a scroll container of its own it would never
      scroll but would still capture the sticky comment lists, so they would scroll away. */
   .critique-container {
@@ -468,9 +464,14 @@
   }
 
   .toolbar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
     display: flex;
     align-items: center;
+    padding: 24px 32px;
     justify-content: space-between;
+    background: var(--secondary);
     gap: 16px;
   }
 
@@ -518,6 +519,22 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 0.5rem;
+  }
+
+  .toolbar__start {
+    flex-wrap: nowrap;
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  .toolbar__title {
+    margin: 0;
+    overflow: hidden;
+    font-size: 20px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
 
   .toolbar__end :global(.layout-toggle[aria-pressed='true'] svg) {
@@ -599,6 +616,7 @@
     background: var(--card);
     color: var(--foreground);
     font-size: 14px;
+    margin: auto;
   }
 
   .review::backdrop {

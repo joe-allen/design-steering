@@ -12,6 +12,7 @@
     "store:allow-save",
     "dialog:allow-open",
     "core:webview:allow-print",
+    "core:window:allow-start-dragging",
     {
       "identifier": "opener:allow-open-url",
       "allow": [{ "url": "https://*" }, { "url": "http://*" }]

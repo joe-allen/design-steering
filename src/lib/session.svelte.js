@@ -269,6 +269,7 @@ async function performRun({ pageUrl, runName }, { remember, replaceRunId = null,
     }
 
     const runSettings = { ...settings, pageUrl: url, runName: runName.trim(), replaceRunId };
+    delete runSettings.sound;
     if (replaceRunId) runSettings.replaceOutboxRevision = replaceOutboxRevision;
     const outcome = await startRun(runSettings, (event) => {
       if (event.kind === 'step') session.step = event.step;

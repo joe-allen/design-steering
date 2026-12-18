@@ -1,7 +1,6 @@
 <script>
   import { open } from '@tauri-apps/plugin-dialog';
   import { openUrl } from '@tauri-apps/plugin-opener';
-  import { wireUp, release } from 'button-sounds';
   import {
     Button,
     ButtonGroup,
@@ -13,6 +12,7 @@
   } from '$lib/components';
   import { MoreHorizontal, ArrowDownToLine, SquarePen, Save, Columns2, Lock, ChevronLeft } from '$lib/icons';
   import { copyRun } from '../lib/api.js';
+  import { playMenuSelectSound } from '../lib/button-sounds.js';
   import { modal } from '../lib/modal.js';
   import { projectName } from '../lib/projects.js';
   import {
@@ -66,34 +66,8 @@
     if (format === 'md') download();
   }
 
-  // Grab a reference to the element you want to add sounds to:
-  function buttonSound(button) {
-    wireUp(
-      button,
-      'hi75-soft',
-      // Optionally provide custom parameters:
-      {
-        volume: 0.2,
-        pitchVariation: 0.2,
-        lofi: true,
-        lofiOptions: {
-          bits: 4,
-          downsample: 0.925,
-        },
-      },
-    );
-  }
-
   function linkSound() {
-    release('hi75-soft', {
-      volume: 0.2,
-      pitchVariation: 0.2,
-      lofi: true,
-      lofiOptions: {
-        bits: 4,
-        downsample: 0.925,
-      },
-    });
+    playMenuSelectSound();
   }
 
   const showForm = $derived(!session.run || session.newPage);
@@ -262,7 +236,6 @@
             <div class="download">
               <ButtonGroup.Root>
                 <Button
-                  {@attach buttonSound}
                   onclick={() => downloadDocument()}
                   aria-label={download_label === 'pdf' ? 'Download PDF' : 'Download markdown'}
                 >
@@ -272,7 +245,7 @@
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger>
                     {#snippet child({ props })}
-                      <Button {@attach buttonSound} {...props} class="pointer-events-auto" aria-label="More Options">
+                      <Button {...props} class="pointer-events-auto" aria-label="More Options">
                         <MoreHorizontal />
                       </Button>
                     {/snippet}

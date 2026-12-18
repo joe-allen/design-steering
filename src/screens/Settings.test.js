@@ -6,14 +6,17 @@ import { disk, faults } from '../test/fake-store.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('../test/fake-store.js'));
 vi.mock('../lib/api.js', () => ({ detectNode: vi.fn() }));
+vi.mock('../lib/button-sounds.js', () => ({ setButtonSoundsEnabled: vi.fn() }));
 
 const { detectNode } = await import('../lib/api.js');
+const { setButtonSoundsEnabled } = await import('../lib/button-sounds.js');
 const { default: Settings } = await import('./Settings.svelte');
 const { applyLanguage } = await import('../lib/locale.svelte.js');
 
 beforeEach(() => {
   disk.clear();
   vi.mocked(detectNode).mockReset();
+  vi.mocked(setButtonSoundsEnabled).mockClear();
 });
 
 afterEach(async () => {
@@ -32,7 +35,7 @@ describe('Settings screen', () => {
     expect(screen.getByText(`v${pkg.version}`)).toBeTruthy();
   });
 
-  test('first launch shows an empty token and Node path, images on, author off, a masked token field, and no page or run name fields', async () => {
+  test('first launch shows an empty token and Node path, images on, author off, sound on, a masked token field, and no page or run name fields', async () => {
     const token = await renderLoaded();
     expect(token.value).toBe('');
     expect(token.type).toBe('password');
@@ -41,6 +44,7 @@ describe('Settings screen', () => {
     expect(screen.getByLabelText(/Node path/).value).toBe('');
     expect(screen.getByRole('switch', { name: 'Include frame images' }).checked).toBe(true);
     expect(screen.getByRole('switch', { name: 'Show comment author' }).checked).toBe(false);
+    expect(screen.getByRole('switch', { name: 'Play button sounds' }).checked).toBe(true);
   });
 
   test('save confirms and persists; clearing the token then saving removes it', async () => {
@@ -63,6 +67,21 @@ describe('Settings screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(disk.get('user')).toBe(true));
     expect(disk.get('pageUrl')).toBe('https://www.figma.com/design/K/f?node-id=1-1');
+  });
+
+  test('turning sound off and saving silences button sounds', async () => {
+    await renderLoaded();
+    await userEvent.click(screen.getByRole('switch', { name: 'Play button sounds' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(setButtonSoundsEnabled).toHaveBeenCalledWith(false));
+    expect(disk.get('sound')).toBe(false);
+  });
+
+  test('the footer credits Josh Comeau for the button sounds, linking to the project', async () => {
+    await renderLoaded();
+    const credit = screen.getByRole('link', { name: 'Josh Comeau' });
+    expect(credit.getAttribute('href')).toBe('https://github.com/joshwcomeau/button-sounds');
+    expect(credit.getAttribute('target')).toBe('_blank');
   });
 
   test('Detect reports the Node found, or the error', async () => {
@@ -93,6 +112,7 @@ describe('Settings screen', () => {
     expect(screen.getByRole('combobox', { name: 'Idioma de la interfaz' })).toBe(picker);
     expect(screen.getByRole('button', { name: 'Guardar' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Incluir imágenes de los marcos' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Reproducir sonidos de botones' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('es');
     expect(screen.getByLabelText(/Ruta de Node/)).toBe(nodePath);
     expect(nodePath.value).toBe('/opt/node');

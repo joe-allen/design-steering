@@ -1,6 +1,7 @@
 <script>
   import { Button } from '$lib/components';
   import { detectNode } from '../lib/api.js';
+  import { setButtonSoundsEnabled } from '../lib/button-sounds.js';
   import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '../lib/settings.js';
   import { interfaceLanguage, selectLanguage } from '../lib/locale.svelte.js';
 
@@ -39,7 +40,9 @@
 
   async function save() {
     try {
-      await saveSettings($state.snapshot(settings));
+      const snapshot = $state.snapshot(settings);
+      await saveSettings(snapshot);
+      setButtonSoundsEnabled(snapshot.sound);
       status = { ok: true, text: 'Settings saved.' };
     } catch (error) {
       status = { ok: false, text: `Could not save settings: ${error}` };
@@ -106,6 +109,11 @@
         </label>
 
         <label class="toggle">
+          <span>Play button sounds</span>
+          <input type="checkbox" role="switch" bind:checked={settings.sound} />
+        </label>
+
+        <label class="toggle">
           <span>Show comment link</span>
           <input type="checkbox" role="switch" bind:checked={settings.links} />
         </label>
@@ -132,7 +140,8 @@
   </div>
   <div class="e-settings__footer muted text-sm">
     <div class="e-settings__footer-start">
-      Logo credit: <a target="_blank" href="https://thenounproject.com/creator/zalhanilll/">@zalhanilll</a>
+      <p>Logo credit: <a target="_blank" href="https://thenounproject.com/creator/zalhanilll/">@zalhanilll</a></p>
+      <p>Button sounds by <a target="_blank" href="https://github.com/joshwcomeau/button-sounds">Josh Comeau</a></p>
     </div>
     <!-- @wc-ignore -->
     <div class="e-settings__footer-end">v{__APP_VERSION__}</div>

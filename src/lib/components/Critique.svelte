@@ -263,11 +263,12 @@
       grid-area: 1 / 2;
     }
 
-    /* A sticky element is bounded by its parent, so each list stays beside its own image. */
+    /* A sticky element is bounded by its parent, so each list stays beside its own image.
+       It shares a scroller with the sticky toolbar, so it stops below it (the screen sets the height). */
     .critique.grid > :global(.frame > ul) {
       grid-area: 1 / 1;
       position: sticky;
-      inset-block-start: 0;
+      inset-block-start: calc(var(--toolbar-block-size, 0px) + 24px);
     }
 
     .critique.grid > :global(.frame img),

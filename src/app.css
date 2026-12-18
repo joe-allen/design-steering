@@ -181,16 +181,16 @@ h1 {
   block-size: 100%;
   gap: 16px;
   overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--muted-foreground) var(--muted);
 }
 
 .scroll {
   flex: 1;
   min-block-size: 0;
   overflow: auto;
-  padding: 0 32px 32px;
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
-  scrollbar-color: var(--muted-foreground) var(--muted);
+  padding: 24px 32px 32px;
 }
 
 input {
@@ -244,22 +244,46 @@ input {
     display: none !important;
   }
 
+  /* WebKit lays out print pages wider than the paper, so the two-column grid can apply, and it
+     slices grid items across pages, ignoring the break rules below. Print one column instead. */
+  .critique,
+  .critique > .frame {
+    display: block !important;
+  }
+
+  .critique > .frame > ul {
+    position: static !important;
+  }
+
   /* One frame per page; the first follows the heading. */
   .critique > .frame ~ .frame {
     break-before: page;
   }
 
-  /* Fit each image (and its pin overlay) on a single page instead of splitting it. */
-  .critique .screen-image {
-    inline-size: fit-content !important;
-    max-inline-size: 100% !important;
+  /* Keep each image whole. Its inner wrappers are an inline span and a <button>, where WebKit does
+     not apply break-inside, so the outermost wrapper becomes a plain block that avoids breaks. */
+  .critique .e-frame__img,
+  .critique .e-frame__img > p,
+  .critique .image-zoom {
+    display: block !important;
     break-inside: avoid;
   }
 
+  .critique .screen-image {
+    inline-size: fit-content !important;
+    max-inline-size: 90% !important;
+    /* !important: the component's scoped .screen-image rule (margin-inline: 0) is more specific. */
+    margin-inline: auto !important;
+    margin-block-end: 48px !important;
+    break-inside: avoid;
+  }
+
+  /* vh is not reliably the page height when printing, so cap it in page units too: 200mm fits the
+     printable height of A4 and Letter at 16mm margins, with room for the wrapper's border and margin. */
   .critique img {
     inline-size: auto !important;
     max-inline-size: 100% !important;
-    max-block-size: 85vh !important;
+    max-block-size: min(85vh, 200mm) !important;
     break-inside: avoid;
   }
 }

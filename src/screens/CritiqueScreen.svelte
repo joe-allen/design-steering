@@ -59,6 +59,7 @@
   }
 
   let download_label = $state('md');
+  let toolbarBlockSize = $state(0);
 
   function downloadDocument(format = download_label) {
     if (format === 'pdf') window.print();
@@ -68,6 +69,16 @@
   function linkSound() {
     playMenuSelectSound();
   }
+
+  const runTitle = $derived(session.run?.source?.title || 'Design critique');
+
+  // macOS names a saved PDF after document.title, so track the open critique.
+  $effect(() => {
+    if (!session.run) return;
+    const previous = document.title;
+    document.title = runTitle;
+    return () => (document.title = previous);
+  });
 
   const showForm = $derived(!session.run || session.formOpen);
   const readyCount = $derived(readyUpdateCount(session.outbox, session.replyDrafts));
@@ -101,7 +112,8 @@
   }
 </script>
 
-<section class="screen">
+<!-- The sticky toolbar's height, so the grid layout's sticky comment lists stop below it. -->
+<section class="screen" style:--toolbar-block-size="{toolbarBlockSize}px">
   {#if session.running}
     <div class="center">
       <div class="logo-loading">
@@ -223,10 +235,10 @@
         <Button type="submit" class="mt-4 self-end" disabled={Boolean(session.pendingCandidate)}>Get critique</Button>
       </form>
     {:else}
-      <div class="toolbar">
+      <div class="toolbar" bind:offsetHeight={toolbarBlockSize}>
         <div class="toolbar__start">
-          <!-- Mirrors the critique's own h1, which stays the accessible heading. -->
-          <p class="toolbar__title" aria-hidden="true">{session.run.source?.title || 'Design critique'}</p>
+          <!-- A visual copy only: the critique's own h1 stays the single accessible heading. -->
+          <p class="toolbar__title" aria-hidden="true">{runTitle}</p>
         </div>
         <div class="toolbar__end">
           <Button
@@ -453,11 +465,11 @@
 
   .toolbar {
     position: sticky;
-    top: 0;
+    inset-block-start: 0;
     z-index: 1;
     display: flex;
     align-items: center;
-    padding: 32px;
+    padding: 24px 32px;
     justify-content: space-between;
     background: var(--secondary);
     gap: 16px;
@@ -521,6 +533,7 @@
     font-size: 20px;
     font-weight: 500;
     text-overflow: ellipsis;
+    text-transform: uppercase;
     white-space: nowrap;
   }
 

@@ -475,6 +475,16 @@ describe('toolbar and the critique form', () => {
     expect(document.querySelector('.toolbar__title').textContent).toBe('Design critique');
   });
 
+  test('the document title follows the open critique so a saved PDF is named after it', () => {
+    document.title = 'Design Steering';
+    session.run = { ...RUN, source: { pageUrl: PAGE_A, runName: 'home', title: 'Home page' } };
+    const view = render(CritiqueScreen);
+    expect(document.title).toBe('Home page');
+
+    view.unmount();
+    expect(document.title).toBe('Design Steering');
+  });
+
   test('the download menu exports in the chosen format, and the button repeats it', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     session.run = RUN;

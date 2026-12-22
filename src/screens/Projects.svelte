@@ -1,13 +1,15 @@
 <script>
-  import { Button, NewProject, ProjectView } from '$lib/components';
-  import { filterProjects, listProjects, projectName, removeProject } from '$lib/projects.js';
-  import { refreshNavigation, session, showProject } from '$lib/session.svelte.js';
+  import { Button, ConfirmDialog, NewProject, ProjectView } from '$lib/components';
+  import { filterProjects, listProjects, projectName, removeAllProjects, removeProject } from '$lib/projects.js';
+  import { newProject, refreshNavigation, session, showProject } from '$lib/session.svelte.js';
+  import { Trash, Plus } from '$lib/icons';
 
   let projects = $state([]);
   let query = $state('');
   const visible = $derived(filterProjects(projects, query));
   let loaded = $state(false);
   let error = $state(null);
+  // What the user is being asked to confirm: { all: true } or a project.
   let confirming = $state(null);
 
   async function load() {
@@ -34,9 +36,14 @@
     const target = confirming;
     confirming = null;
     try {
-      await removeProject(target.path);
+      if (target.all) {
+        await removeAllProjects();
+        query = '';
+      } else {
+        await removeProject(target.path);
+      }
     } catch (reason) {
-      error = `Could not remove the project: ${reason}`;
+      error = `Could not remove ${target.all ? 'the projects' : 'the project'}: ${reason}`;
     }
     refreshNavigation();
     await load();
@@ -44,85 +51,104 @@
 </script>
 
 <section class="screen">
-  <div class="scroll">
-    {#if session.creatingProject}
-      <NewProject onopen={showProject} oncancel={backToList} />
-    {:else if session.projectPath}
-      {#key session.projectPath}
-        <ProjectView path={session.projectPath} onmoved={(to) => showProject(to)} onremoved={backToList} />
-      {/key}
-    {:else}
-      <h1>Projects</h1>
+  {#if !session.creatingProject && session.projectPath}
+    <!-- ProjectView brings its own toolbar and .scroll, like CritiqueScreen. -->
+    {#key session.projectPath}
+      <ProjectView path={session.projectPath} onmoved={(to) => showProject(to)} onremoved={backToList} />
+    {/key}
+  {:else}
+    <div class="toolbar">
+      <div class="toolbar__start">
+        <h1 class="toolbar__title">Projects</h1>
+      </div>
+      <div class="toolbar__end">
+        {#if !session.creatingProject && projects.length > 0}
+          <Button variant="destructive" class="self-stretch" onclick={() => (confirming = { all: true })}>
+            Remove all
+          </Button>
+        {/if}
+        {#if !session.creatingProject}
+          <Button variant="ghost" aria-label="New project" onclick={newProject}>
+            <Plus class="text-foreground" strokeWidth={2} />
+          </Button>
+        {/if}
+      </div>
+    </div>
+    <div class="scroll">
+      {#if session.creatingProject}
+        <NewProject onopen={showProject} oncancel={backToList} />
+      {:else}
+        {#if error}<p class="note error" role="alert">{error}</p>{/if}
 
-      {#if error}<p class="note error" role="alert">{error}</p>{/if}
+        {#if confirming}
+          <ConfirmDialog
+            title={confirming.all ? 'Remove all projects?' : 'Remove project?'}
+            oncancel={() => (confirming = null)}
+          >
+            {#if confirming.all}
+              Remove all projects from the list? Their folders and files are <strong>not</strong> removed from your machine.
+            {:else}
+              Remove “{projectName(confirming.path)}” from the list? Its folder and files are <strong>not</strong> removed
+              from your machine.
+            {/if}
+            {#snippet actions()}
+              <Button variant="ghost" onclick={() => (confirming = null)}>Cancel</Button>
+              <Button variant="destructive" onclick={confirmRemoval}>Yes</Button>
+            {/snippet}
+          </ConfirmDialog>
+        {/if}
 
-      {#if confirming}
-        <div class="confirm" role="alertdialog" aria-label="Confirm removal">
-          <p>
-            Remove “{projectName(confirming.path)}” from the list? Its folder and files are not changed.
-          </p>
-          <div class="confirm__actions">
-            <Button variant="destructive" size="sm" onclick={confirmRemoval}>Remove</Button>
-            <Button variant="ghost" size="sm" onclick={() => (confirming = null)}>Cancel</Button>
+        {#if loaded && projects.length === 0}
+          <p class="note">Click the plus icon to add projects.</p>
+        {:else if loaded}
+          <div class="tools">
+            <input
+              type="search"
+              autocapitalize="none"
+              autocorrect="off"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="Search"
+              placeholder="Search"
+              bind:value={query}
+            />
           </div>
-        </div>
-      {/if}
-
-      {#if loaded && projects.length === 0}
-        <p class="note">No projects yet.</p>
-      {:else if loaded}
-        <div class="tools">
-          <input
-            type="search"
-            autocapitalize="none"
-            autocorrect="off"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="Search"
-            placeholder="Search"
-            bind:value={query}
-          />
-        </div>
-        {#if visible.length === 0}
-          <p class="note">No projects match “{query.trim()}”.</p>
-        {:else}
-          <ul>
-            {#each visible as project (project.path)}
-              <li>
-                <Button
-                  variant="secondary"
-                  class="h-auto flex-1 flex-col items-start justify-start gap-1 p-3 text-start font-normal break-all whitespace-normal"
-                  onclick={() => showProject(project.path)}
-                >
-                  <strong>{projectName(project.path)}</strong>
-                  <span class="muted">{project.path}</span>
-                </Button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  class="h-auto"
-                  aria-label={`Remove ${projectName(project.path)} from the list`}
-                  onclick={() => (confirming = project)}
-                >
-                  Remove
-                </Button>
-              </li>
-            {/each}
-          </ul>
+          {#if visible.length === 0}
+            <p class="note">No projects match “{query.trim()}”.</p>
+          {:else}
+            <ul>
+              {#each visible as project (project.path)}
+                <li>
+                  <Button
+                    variant="secondary"
+                    class="h-auto flex-1 flex-col items-start justify-start gap-1 p-3 text-start font-normal break-all whitespace-normal"
+                    onclick={() => showProject(project.path)}
+                  >
+                    {projectName(project.path)}
+                    <span class="muted">{project.path}</span>
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    class="self-center aspect-square"
+                    aria-label={`Remove ${projectName(project.path)} from the list`}
+                    onclick={() => (confirming = project)}
+                  >
+                    <Trash class="text-destructive" strokeWidth={2} />
+                  </Button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
         {/if}
       {/if}
-      <!-- - [ ] we should move this near to the "<h1>Projects</h1> title" -->
-      <!-- <div class="actions">
-        <button type="button" class="action" onclick={() => (session.creatingProject = true)}>New project</button>
-      </div> -->
-    {/if}
-  </div>
+    </div>
+  {/if}
 </section>
 
 <style>
   .tools {
     display: flex;
-    max-inline-size: 560px;
+    max-inline-size: 100%;
     margin-block-end: 24px;
   }
 
@@ -143,32 +169,13 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-inline-size: 560px;
+    max-inline-size: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   li {
-    display: flex;
-    gap: 8px;
-  }
-
-  .confirm {
-    max-inline-size: 560px;
-    margin-block-end: 24px;
-    padding-block: 12px;
-    padding-inline: 16px;
-    border-radius: var(--radius);
-    background: var(--card);
-  }
-
-  .confirm p {
-    margin-block: 0 12px;
-    font-size: 14px;
-  }
-
-  .confirm__actions {
     display: flex;
     gap: 8px;
   }

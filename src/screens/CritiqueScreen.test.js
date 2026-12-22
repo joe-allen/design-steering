@@ -1428,17 +1428,36 @@ describe('linked project notice', () => {
       { path: '/code/acme-web', status: 'changed' },
     ];
     render(CritiqueScreen);
-    const notice = screen.getByRole('status', { name: 'Linked projects' });
-    expect(within(notice).getByText('Updated in acme-mobile.')).toBeTruthy();
+    const notice = screen.getByRole('dialog', { name: 'Projects updated' });
+    expect(within(notice).getByRole('listitem').textContent.trim()).toBe('acme-mobile');
     expect(within(notice).getByText('Skipped acme-web: its copy was changed')).toBeTruthy();
 
     await userEvent.click(within(notice).getByRole('button', { name: 'Dismiss' }));
-    expect(screen.queryByRole('status', { name: 'Linked projects' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Projects updated' })).toBeNull();
+  });
+
+  test('Escape dismisses the notice', async () => {
+    session.projectUpdates = [{ path: '/code/acme-mobile', status: 'updated' }];
+    render(CritiqueScreen);
+    const notice = screen.getByRole('dialog', { name: 'Projects updated' });
+    notice.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Projects updated' })).toBeNull());
+    expect(session.projectUpdates).toBeNull();
+  });
+
+  test('an updated project opens it on the Projects screen and closes the notice', async () => {
+    session.projectUpdates = [{ path: '/code/acme-mobile', status: 'updated' }];
+    render(CritiqueScreen);
+    const notice = screen.getByRole('dialog', { name: 'Projects updated' });
+    await userEvent.click(within(notice).getByRole('button', { name: 'acme-mobile' }));
+    await waitFor(() => expect(session.projectPath).toBe('/code/acme-mobile'));
+    expect(session.screen).toBe('projects');
+    expect(session.projectUpdates).toBeNull();
   });
 
   test('shows no notice when no project links the page', () => {
     render(CritiqueScreen);
-    expect(screen.queryByRole('status', { name: 'Linked projects' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Projects updated' })).toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 <script>
-  import { Button } from '$lib/components';
+  import { Button, Checkbox } from '$lib/components';
   import { listPages } from '$lib/api.js';
   import { formatDate } from '$lib/history.js';
   import { linkKey } from '$lib/projects.js';
@@ -44,37 +44,37 @@
         {@const key = linkKey(page)}
         <li>
           <label>
-            <input
-              type="checkbox"
+            <Checkbox
               checked={linkedKeys.has(key) || Boolean(selected[key])}
               disabled={linkedKeys.has(key)}
-              onchange={(event) => (selected[key] = event.currentTarget.checked)}
+              onCheckedChange={(checked) => (selected[key] = checked)}
             />
-            <span class="title">{page.title || page.runName || 'Untitled page'}</span>
+            <span class={['title', { 'font-bold': linkedKeys.has(key) }]}>
+              {page.title || page.runName || 'Untitled page'}
+            </span>
             <span class="muted">{formatDate(page.modifiedMs)}</span>
             {#if page.partial}<span class="tag">Partial export</span>{/if}
-            {#if linkedKeys.has(key)}<span class="tag">Linked</span>{/if}
           </label>
         </li>
       {/each}
     </ul>
   {/if}
   <div class="actions">
-    <Button onclick={confirm}>{confirmLabel}</Button>
     <Button variant="ghost" onclick={oncancel}>Cancel</Button>
+    <Button variant="secondary" onclick={confirm}>{confirmLabel}</Button>
   </div>
 </section>
 
 <style>
   .link-pages {
-    max-inline-size: 560px;
+    max-inline-size: 100%;
     margin-block: 16px;
   }
 
   ul {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 0.2rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -83,8 +83,8 @@
   label {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px;
+    gap: 1rem;
+    padding: 12px 0;
     border-radius: var(--radius);
     background: var(--card);
     font-size: 14px;
@@ -104,8 +104,13 @@
 
   .actions {
     display: flex;
+    justify-content: flex-end;
     gap: 8px;
     margin-block-start: 16px;
+    position: sticky;
+    bottom: 0;
+    background: white;
+    padding-block: 1rem;
   }
 
   .note {

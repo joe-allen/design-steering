@@ -62,6 +62,10 @@ export async function removeProject(path) {
   await update((projects) => projects.filter((item) => item.path !== path));
 }
 
+export async function removeAllProjects() {
+  await update(() => []);
+}
+
 function patch(path, changes) {
   return update((projects) => projects.map((item) => (item.path === path ? { ...item, ...changes } : item)));
 }

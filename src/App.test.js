@@ -169,7 +169,7 @@ describe('interface language in the shell', () => {
     const nodePath = await screen.findByLabelText(/Node path/);
     await userEvent.type(nodePath, '/opt/node');
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Interface language' }), 'es');
+    await userEvent.click(screen.getByRole('radio', { name: 'Español' }));
 
     await screen.findByRole('heading', { name: 'Configuración' });
     expect(navItem('Configuración').getAttribute('aria-current')).toBe('page');
@@ -186,7 +186,7 @@ describe('interface language in the shell', () => {
     expect(nodePath.value).toBe('/opt/node');
     expect(session.screen).toBe('settings');
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Idioma de la interfaz' }), 'en');
+    await userEvent.click(screen.getByRole('radio', { name: 'English' }));
     await screen.findByRole('heading', { name: 'Settings' });
     expect(navItem('Projects')).toBeTruthy();
     expect(nodePath.value).toBe('/opt/node');

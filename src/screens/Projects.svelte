@@ -129,7 +129,6 @@
                   </Button>
                   <Button
                     variant="destructive"
-                    // size="sm"
                     class="self-center aspect-square"
                     aria-label={`Remove ${projectName(project.path)} from the list`}
                     onclick={() => (confirming = project)}

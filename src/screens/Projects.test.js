@@ -115,10 +115,11 @@ describe('projects list', () => {
     });
     render(Projects);
     await screen.findByText('mobile');
-    expect(screen.getAllByRole('listitem').map((item) => within(item).getByRole('strong').textContent)).toEqual([
-      'mobile',
-      'acme-web',
-    ]);
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Remove .+ from the list$/ })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Remove mobile from the list', 'Remove acme-web from the list']);
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'ACME');
     expect(screen.queryByText('mobile')).toBeNull();
     expect(screen.getByText('acme-web')).toBeTruthy();
@@ -131,16 +132,45 @@ describe('projects list', () => {
 
   test('says there are no projects', async () => {
     render(Projects);
-    expect(await screen.findByText('No projects yet.')).toBeTruthy();
+    expect(await screen.findByText('Click the plus icon to add projects.')).toBeTruthy();
   });
 
   test('removing a project forgets it and changes nothing in its folder', async () => {
     addProjectToDisk('/code/acme-web');
     render(Projects);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove acme-web from the list' }));
-    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
-    expect(await screen.findByText('No projects yet.')).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Remove project?' });
+    expect(dialog.textContent).toContain('Remove “acme-web” from the list?');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes' }));
+    expect(await screen.findByText('Click the plus icon to add projects.')).toBeTruthy();
     expect(disk.get('projects').projects).toEqual([]);
+    for (const fn of [api.saveProject, api.createDesignMd, api.saveProjectAs, api.replaceCopy]) {
+      expect(fn).not.toHaveBeenCalled();
+    }
+  });
+
+  test('dismissing the removal dialog keeps the project', async () => {
+    addProjectToDisk('/code/acme-web');
+    render(Projects);
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove acme-web from the list' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove project?' });
+    expect(dialog.open).toBe(true);
+    dialog.dispatchEvent(new Event('cancel'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(disk.get('projects').projects).toHaveLength(1);
+  });
+
+  test('Remove all asks first, then empties the list without touching the folders', async () => {
+    addProjectToDisk('/code/acme-web');
+    addProjectToDisk('/code/acme-mobile');
+    render(Projects);
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove all' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remove all projects?' });
+    expect(disk.get('projects').projects).toHaveLength(2);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Yes' }));
+    expect(await screen.findByText('Click the plus icon to add projects.')).toBeTruthy();
+    expect(disk.get('projects').projects).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Remove all' })).toBeNull();
     for (const fn of [api.saveProject, api.createDesignMd, api.saveProjectAs, api.replaceCopy]) {
       expect(fn).not.toHaveBeenCalled();
     }
@@ -148,6 +178,14 @@ describe('projects list', () => {
 });
 
 describe('new project', () => {
+  test('the toolbar + opens the New project form and hides itself', async () => {
+    render(Projects);
+    await userEvent.click(await screen.findByRole('button', { name: 'New project' }));
+    expect(await screen.findByRole('button', { name: 'Choose folder' })).toBeTruthy();
+    expect(session.creatingProject).toBe(true);
+    expect(screen.queryByRole('button', { name: 'New project' })).toBeNull();
+  });
+
   async function startNew() {
     session.creatingProject = true;
     render(Projects);
@@ -277,7 +315,7 @@ describe('project view', () => {
     expect(await screen.findByText('DESIGN.md is missing.')).toBeTruthy();
 
     api.lintDesign.mockResolvedValue({ kind: 'nodeRequired', message: 'Node 22.9 or later is required.' });
-    await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Run audit' }));
     expect(await screen.findByText('Node 22.9 or later is required.')).toBeTruthy();
     expect(screen.getByText('DESIGN.md')).toBeTruthy();
   });
@@ -313,7 +351,7 @@ describe('project view', () => {
       manifestDigest: 'sha256:2',
     });
     await openProject();
-    await userEvent.click(await screen.findByRole('button', { name: 'Link critiques' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add critique' }));
     await userEvent.click(await screen.findByRole('checkbox', { name: /Home/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Link selected' }));
     expect(await screen.findByText('Unsaved changes')).toBeTruthy();
@@ -329,10 +367,11 @@ describe('project view', () => {
     addProjectToDisk('/code/acme-web', { draft: [HOME] });
     api.readProject.mockResolvedValue(folderState({ links: [linkState(HOME)], manifestDigest: 'sha256:1' }));
     await openProject();
-    await userEvent.click(await screen.findByRole('button', { name: 'Link critiques' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add critique' }));
     const checkbox = await screen.findByRole('checkbox', { name: /Home/ });
     expect(checkbox.disabled).toBe(true);
-    expect(screen.getByText('Linked')).toBeTruthy();
+    expect(checkbox.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('Home', { selector: '.title' }).classList.contains('font-bold')).toBe(true);
   });
 
   test('unlinking removes only the link', async () => {
@@ -353,11 +392,15 @@ describe('project view', () => {
     api.replaceCopy.mockResolvedValue({ ...HOME, status: 'replaced' });
     await openProject();
     await userEvent.click(await screen.findByRole('button', { name: 'Replace Home with latest' }));
-    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Replace copy?' })).getByRole('button', { name: 'Cancel' }),
+    );
     expect(api.replaceCopy).not.toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole('button', { name: 'Replace Home with latest' }));
-    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Replace' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog', { name: 'Replace copy?' })).getByRole('button', { name: 'Replace' }),
+    );
     await waitFor(() => expect(api.replaceCopy).toHaveBeenCalledOnce());
   });
 
@@ -441,15 +484,20 @@ describe('project view', () => {
     await openProject();
     expect(await screen.findByText('Up to date')).toBeTruthy();
     expect(disk.get('projects').projects[0].saved.links).toHaveLength(1);
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('a manifest changed outside the app asks first when there are unsaved changes', async () => {
     addProjectToDisk('/code/acme-web', { draft: [CHECKOUT], saved: { links: [], manifestDigest: 'sha256:1' } });
     api.readProject.mockResolvedValue(folderState({ links: [linkState(HOME)], manifestDigest: 'sha256:2' }));
     await openProject();
-    expect(await screen.findByRole('alertdialog', { name: 'Project file changed' })).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: 'Project file changed' })).toBeTruthy();
     expect(disk.get('projects').projects[0].draft[0].runName).toBe('checkout');
+
+    const escape = new Event('cancel', { cancelable: true });
+    screen.getByRole('dialog', { name: 'Project file changed' }).dispatchEvent(escape);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Project file changed' }).open).toBe(true);
 
     await userEvent.click(screen.getByRole('button', { name: "Use the folder's links" }));
     await waitFor(() => expect(disk.get('projects').projects[0].draft[0].runName).toBe('home'));
@@ -479,7 +527,7 @@ describe('Save As', () => {
     vi.mocked(open).mockResolvedValue('/code/new');
     api.saveProjectAs.mockResolvedValueOnce({ ...saved, conflicts: ['DESIGN.md'] }).mockResolvedValue(saved);
     await openProject();
-    const question = await screen.findByRole('alertdialog', { name: 'Files already in the folder' });
+    const question = await screen.findByRole('dialog', { name: 'Files already in the folder' });
     await userEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
     expect(api.saveProjectAs).toHaveBeenCalledTimes(1);
     expect(session.projectPath).toBe('/code/old');
@@ -487,7 +535,7 @@ describe('Save As', () => {
     api.saveProjectAs.mockResolvedValueOnce({ ...saved, conflicts: ['DESIGN.md'] });
     await userEvent.click(screen.getByRole('button', { name: 'Save As…' }));
     await userEvent.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Keep the files already there' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Keep the files already there' }),
     );
     await waitFor(() => expect(session.projectPath).toBe('/code/new'));
     expect(api.saveProjectAs.mock.calls.at(-1)[3]).toBe('keep');

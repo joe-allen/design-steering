@@ -121,9 +121,16 @@ describe('Critiques screen', () => {
   test('shows a message when there are no runs yet', async () => {
     onDisk = [];
     render(History);
-    expect((await screen.findByText(/No runs yet/)).textContent).toContain('Get critique');
+    expect(await screen.findByText('Click the plus icon to add critiques.')).toBeTruthy();
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove all' })).toBeNull();
+  });
+
+  test('the toolbar + opens the New critique form on the Critique screen', async () => {
+    render(History);
+    await userEvent.click(await screen.findByRole('button', { name: 'New critique' }));
+    await waitFor(() => expect(session.screen).toBe('critique'));
+    expect(session.formOpen).toBe(true);
   });
 
   test('selecting an entry opens that run on the Critique screen', async () => {
@@ -146,20 +153,20 @@ describe('removing runs', () => {
     render(History);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove 2026-11-01 home' }));
 
-    expect(screen.getByRole('alertdialog').textContent).toContain('2026-11-01 home');
+    expect(screen.getByRole('dialog', { name: 'Remove run?' }).textContent).toContain('2026-11-01 home');
     expect(deleteRun).not.toHaveBeenCalled();
 
-    await userEvent.click(button('Remove'));
+    await userEvent.click(button('Yes'));
     await waitFor(() => expect(entries()).toEqual(['checkout 2026-11-10', 'Home 2026-10-01']));
     expect(deleteRun).toHaveBeenCalledWith('home-design-critique');
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('cancelling a confirmation deletes nothing', async () => {
     render(History);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove 2026-11-01 home' }));
     await userEvent.click(button('Cancel'));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(deleteRun).not.toHaveBeenCalled();
     expect(entries()).toHaveLength(3);
 
@@ -174,12 +181,12 @@ describe('removing runs', () => {
     disk.set('token', 'figd_secret');
     render(History);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove all' }));
-    expect(screen.getByRole('alertdialog').textContent).toContain('all runs');
+    expect(screen.getByRole('dialog', { name: 'Remove all runs?' }).textContent).toContain('all runs');
     expect(deleteAllRuns).not.toHaveBeenCalled();
 
-    await userEvent.click(button('Remove'));
+    await userEvent.click(button('Yes'));
 
-    await screen.findByText(/No runs yet/);
+    await screen.findByText('Click the plus icon to add critiques.');
     expect(deleteAllRuns).toHaveBeenCalledTimes(1);
     expect(disk.has('pageUrl')).toBe(false);
     expect(disk.get('token')).toBe('figd_secret');
@@ -189,7 +196,7 @@ describe('removing runs', () => {
     session.run = { id: 'home-design-critique', dir: '/d', markdown: '# x', source: null };
     render(History);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove 2026-11-01 home' }));
-    await userEvent.click(button('Remove'));
+    await userEvent.click(button('Yes'));
     await waitFor(() => expect(session.run).toBeNull());
   });
 
@@ -197,7 +204,7 @@ describe('removing runs', () => {
     vi.mocked(deleteRun).mockRejectedValue('Could not remove run "home-design-critique": denied');
     render(History);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove 2026-11-01 home' }));
-    await userEvent.click(button('Remove'));
+    await userEvent.click(button('Yes'));
 
     expect((await screen.findByRole('alert')).textContent).toContain('home-design-critique');
     expect(entries()).toContain('home 2026-11-01');
@@ -211,7 +218,7 @@ describe('removing runs', () => {
     });
     render(History);
     await userEvent.click(await screen.findByRole('button', { name: 'Remove all' }));
-    await userEvent.click(button('Remove'));
+    await userEvent.click(button('Yes'));
 
     expect((await screen.findByRole('alert')).textContent).toContain('home-design-critique');
     await waitFor(() => expect(entries()).toEqual(['home 2026-11-01']));

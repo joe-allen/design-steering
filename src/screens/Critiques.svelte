@@ -1,8 +1,9 @@
 <script>
-  import { Button } from '$lib/components';
+  import { Button, ConfirmDialog } from '$lib/components';
   import { listRuns } from '$lib/api.js';
   import { filterRuns, formatDate } from '$lib/history.js';
-  import { openRun, removeAllRuns, removeRun, session } from '$lib/session.svelte.js';
+  import { newCritique, openRun, removeAllRuns, removeRun, session } from '$lib/session.svelte.js';
+  import { Trash, Plus } from '$lib/icons';
 
   let runs = $state([]);
   let loaded = $state(false);
@@ -36,9 +37,27 @@
 </script>
 
 <section class="screen">
+  <div class="toolbar">
+    <div class="toolbar__start">
+      <h1 class="toolbar__title">Critiques</h1>
+    </div>
+    <div class="toolbar__end">
+      {#if runs.length > 0}
+        <Button
+          variant="destructive"
+          class="self-stretch"
+          disabled={session.running || session.queueBusy || Boolean(session.pendingCandidate)}
+          onclick={() => (confirming = { all: true })}
+        >
+          Remove all
+        </Button>
+      {/if}
+      <Button variant="ghost" aria-label="New critique" onclick={newCritique}>
+        <Plus class="text-foreground" strokeWidth={2} />
+      </Button>
+    </div>
+  </div>
   <div class="scroll">
-    <h1>Critiques</h1>
-
     {#if error}
       <p class="note error" role="alert">{error}</p>
     {/if}
@@ -47,23 +66,21 @@
     {/if}
 
     {#if confirming}
-      <div class="confirm" role="alertdialog" aria-label="Confirm removal">
-        <p>
-          {#if confirming.all}
-            Permanently delete all runs, including their comments and images?
-          {:else}
-            Permanently delete “{confirming.label}”, including its comments and images?
-          {/if}
-        </p>
-        <div class="confirm__actions">
-          <Button variant="destructive" size="sm" onclick={confirmRemoval}>Remove</Button>
-          <Button variant="ghost" size="sm" onclick={() => (confirming = null)}>Cancel</Button>
-        </div>
-      </div>
+      <ConfirmDialog title={confirming.all ? 'Remove all runs?' : 'Remove run?'} oncancel={() => (confirming = null)}>
+        {#if confirming.all}
+          Permanently delete all runs, including their comments and images?
+        {:else}
+          Permanently delete “{confirming.label}”, including its comments and images?
+        {/if}
+        {#snippet actions()}
+          <Button variant="secondary" onclick={() => (confirming = null)}>Cancel</Button>
+          <Button variant="destructive" onclick={confirmRemoval}>Yes</Button>
+        {/snippet}
+      </ConfirmDialog>
     {/if}
 
     {#if !error && loaded && runs.length === 0}
-      <p class="note">No runs yet. Use “Get critique” to create the first one.</p>
+      <p class="note">Click the plus icon to add critiques.</p>
     {:else if !error && loaded}
       <div class="tools">
         <input
@@ -76,15 +93,6 @@
           placeholder="Search"
           bind:value={query}
         />
-        <Button
-          variant="destructive"
-          size="sm"
-          class="h-auto self-stretch"
-          disabled={session.running || session.queueBusy || Boolean(session.pendingCandidate)}
-          onclick={() => (confirming = { all: true })}
-        >
-          Remove all
-        </Button>
       </div>
       {#if visible.length === 0}
         <p class="note">No critiques match “{query.trim()}”.</p>
@@ -115,7 +123,7 @@
                 disabled={session.running || session.queueBusy || Boolean(session.pendingCandidate)}
                 onclick={() => (confirming = { id: run.id, label })}
               >
-                Remove
+                <Trash class="text-destructive" strokeWidth={2} />
               </Button>
             </li>
           {/each}
@@ -130,7 +138,7 @@
     display: flex;
     align-items: stretch;
     gap: 8px;
-    max-inline-size: 560px;
+    max-inline-size: 100%;
     margin-block-end: 24px;
   }
 
@@ -146,31 +154,11 @@
     font-size: 14px;
   }
 
-  .confirm {
-    max-inline-size: 560px;
-    margin-block-end: 24px;
-    padding-block: 12px;
-    padding-inline: 16px;
-    border-radius: var(--radius);
-    background: var(--card);
-  }
-
-  .confirm p {
-    margin-block: 0 12px;
-    margin-inline: 0;
-    font-size: 14px;
-  }
-
-  .confirm__actions {
-    display: flex;
-    gap: 8px;
-  }
-
   ul {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-inline-size: 560px;
+    max-inline-size: 100%;
     margin: 0;
     padding: 0;
     list-style: none;

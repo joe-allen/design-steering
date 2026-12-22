@@ -16,6 +16,7 @@
   } from '$lib/session.svelte.js';
   import { projectName } from '$lib/projects.js';
   import { Button } from '$lib/components';
+  import { Plus } from '$lib/icons';
   import logo from '../ui-design/logo.svg';
 
   const onProjects = $derived(session.screen === 'projects');
@@ -28,6 +29,7 @@
 <div class="layout">
   <aside class="sidebar">
     <div class="brand">
+      <div class="titlebar" data-tauri-drag-region></div>
       <!-- <div class="titlebar" data-tauri-drag-region>
           <div class="titlebar-left" data-tauri-drag-region>
             <Button
@@ -61,13 +63,15 @@
         <div class="group-head">
           <Button
             variant="ghost"
-            class="font-bold uppercase aria-[current=page]:bg-secondary"
+            class="font-bold uppercase"
             aria-current={projectsHeadingActive ? 'page' : undefined}
             onclick={() => goToList('projects')}
           >
             Projects
           </Button>
-          <Button variant="ghost" size="icon" aria-label="New project" onclick={newProject}>+</Button>
+          <Button variant="ghost" size="icon" aria-label="New project" onclick={newProject}>
+            <Plus class="text-foreground" strokeWidth={2} />
+          </Button>
         </div>
         <ul class="e-nav__list">
           {#each session.recentProjects as project (project.path)}
@@ -97,7 +101,9 @@
           >
             Critiques
           </Button>
-          <Button variant="ghost" size="icon" aria-label="New critique" onclick={newCritique}>+</Button>
+          <Button variant="ghost" size="icon" aria-label="New critique" onclick={newCritique}>
+            <Plus class="text-foreground" strokeWidth={2} />
+          </Button>
         </div>
         <ul class="e-nav__list">
           {#each session.recentRuns as run (run.id)}
@@ -177,7 +183,7 @@
   .brand {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
     padding-block-start: 24px;
     margin-block-end: 2rem;
   }
@@ -240,6 +246,18 @@
     overflow: hidden;
     border-radius: calc(var(--radius) * 4);
     background: var(--muted);
+  }
+
+  .titlebar {
+    content: '';
+    position: absolute;
+    width: 100vw;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    height: 32px;
+    display: flex;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   /* .titlebar {

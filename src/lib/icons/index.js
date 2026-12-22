@@ -7,5 +7,7 @@ import Lock from '@lucide/svelte/icons/lock';
 import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 import PanelLeft from '@lucide/svelte/icons/panel-left';
 import Cog from '@lucide/svelte/icons/cog';
+import Trash from '@lucide/svelte/icons/trash';
+import Plus from '@lucide/svelte/icons/plus';
 
-export { MoreHorizontal, ArrowDownToLine, SquarePen, Save, Columns2, Lock, ChevronLeft, PanelLeft, Cog };
+export { MoreHorizontal, ArrowDownToLine, SquarePen, Save, Columns2, Lock, ChevronLeft, PanelLeft, Cog, Trash, Plus };

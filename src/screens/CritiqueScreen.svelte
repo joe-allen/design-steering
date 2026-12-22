@@ -4,6 +4,7 @@
   import {
     Button,
     ButtonGroup,
+    ConfirmDialog,
     Critique,
     DropdownMenu,
     LoadingLogo,
@@ -25,6 +26,7 @@
     getCritique,
     lockCritique,
     navigateTo,
+    openProjectFromSidebar,
     readyUpdateCount,
     reviewPush,
     session,
@@ -41,6 +43,12 @@
     'unreadable-manifest': 'design-steering.json cannot be read',
   };
   const skipReason = (update) => skipReasons[update.status] ?? update.message ?? 'it could not be updated';
+
+  // Close the notice first so a navigation prompt isn't stacked behind it.
+  function openUpdatedProject(path) {
+    dismissProjectUpdates();
+    openProjectFromSidebar(path);
+  }
 
   async function download() {
     try {
@@ -158,15 +166,25 @@
   {#if session.projectUpdates}
     {@const updated = session.projectUpdates.filter((update) => update.status === 'updated')}
     {@const skipped = session.projectUpdates.filter((update) => update.status !== 'updated')}
-    <div class="project-notice" role="status" aria-label="Linked projects">
+    <ConfirmDialog title="Projects updated" oncancel={dismissProjectUpdates}>
       {#if updated.length}
-        <p>Updated in {updated.map((update) => projectName(update.path)).join(', ')}.</p>
+        <ul class="project-updates">
+          {#each updated as update (update.path)}
+            <li>
+              <Button variant="link" class="h-auto p-0" onclick={() => openUpdatedProject(update.path)}>
+                {projectName(update.path)}
+              </Button>
+            </li>
+          {/each}
+        </ul>
       {/if}
       {#each skipped as update (update.path)}
-        <p>Skipped {projectName(update.path)}: {skipReason(update)}</p>
+        <p class="project-update">Skipped {projectName(update.path)}: {skipReason(update)}</p>
       {/each}
-      <Button variant="link" size="sm" onclick={dismissProjectUpdates}>Dismiss</Button>
-    </div>
+      {#snippet actions()}
+        <Button variant="secondary" onclick={dismissProjectUpdates}>Dismiss</Button>
+      {/snippet}
+    </ConfirmDialog>
   {/if}
 
   {#if session.pendingCandidate}
@@ -348,7 +366,7 @@
       {#if session.run.partial}
         <p class="partial-label" role="status">Partial export</p>
       {/if}
-      <div class="scroll critique-container">
+      <div class="scroll">
         {#if session.actionsLoading}
           <p class="muted" role="status">Loading thread actions...</p>
         {:else if session.actionsError}
@@ -438,12 +456,6 @@
 {/if}
 
 <style>
-  /* It sits inside the screen's real scroller. As a scroll container of its own it would never
-     scroll but would still capture the sticky comment lists, so they would scroll away. */
-  .critique-container {
-    overflow: visible;
-  }
-
   /* Auto margins center a fit-content box in both axes; a translate would not flip in RTL. */
   .center {
     position: absolute;
@@ -461,18 +473,6 @@
 
   .logo-loading {
     margin-block: 2rem;
-  }
-
-  .toolbar {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    padding: 24px 32px;
-    justify-content: space-between;
-    background: var(--secondary);
-    gap: 16px;
   }
 
   .partial-decision {
@@ -511,30 +511,6 @@
     background: var(--surface-item);
     color: var(--foreground);
     font-weight: 700;
-  }
-
-  .toolbar__start,
-  .toolbar__end {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.5rem;
-  }
-
-  .toolbar__start {
-    flex-wrap: nowrap;
-    align-items: center;
-    min-inline-size: 0;
-  }
-
-  .toolbar__title {
-    margin: 0;
-    overflow: hidden;
-    font-size: 20px;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
   }
 
   .toolbar__end :global(.layout-toggle[aria-pressed='true'] svg) {
@@ -587,19 +563,19 @@
     font-size: 14px;
   }
 
-  .project-notice {
-    font-size: 14px;
-    color: var(--muted-foreground);
+  .project-update {
+    margin-block: 0 4px;
   }
 
-  .project-notice p {
+  .project-updates {
     margin-block: 0 4px;
   }
 
   .log {
     max-block-size: 220px;
     margin: 0;
-    padding: 12px 12px 12px 0;
+    /* padding: 12px 12px 12px 32px; */
+    padding: 24px 32px;
     overflow: auto;
     border-radius: var(--radius);
     font-size: 12px;

@@ -50,7 +50,14 @@
     openProjectFromSidebar(path);
   }
 
+  let savedPath = $state(null);
+
+  function dismissSavedRun() {
+    savedPath = null;
+  }
+
   async function download() {
+    savedPath = null;
     try {
       const dest = await open({
         directory: true,
@@ -59,7 +66,7 @@
       if (!dest) return;
       const saved = await copyRun(session.run.id, dest);
       session.error = null;
-      session.notice = `Saved to ${saved}`;
+      savedPath = saved;
     } catch (error) {
       session.notice = null;
       session.error = `Could not save the run: ${error}`;
@@ -163,6 +170,14 @@
     <pre class="log text-muted" aria-label="Output">{session.log.join('\n')}</pre>
   {/if}
   {#if session.notice}<pre class="log muted" aria-label="Output">{session.notice}</pre>{/if}
+  {#if savedPath}
+    <ConfirmDialog title="Run saved" oncancel={dismissSavedRun} closeOnOutsideClick>
+      <p>Saved to <code class="saved-path">{savedPath}</code></p>
+      {#snippet actions()}
+        <Button variant="secondary" onclick={dismissSavedRun}>Ok</Button>
+      {/snippet}
+    </ConfirmDialog>
+  {/if}
   {#if session.projectUpdates}
     {@const updated = session.projectUpdates.filter((update) => update.status === 'updated')}
     {@const skipped = session.projectUpdates.filter((update) => update.status !== 'updated')}
@@ -561,6 +576,11 @@
     margin: 0;
     white-space: pre-wrap;
     font-size: 14px;
+  }
+
+  .saved-path {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
 
   .project-update {

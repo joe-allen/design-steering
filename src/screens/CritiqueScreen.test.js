@@ -645,6 +645,7 @@ describe('download', () => {
     await userEvent.click(button('Download markdown'));
 
     expect((await screen.findByRole('alert')).textContent).toContain('Could not save the run: Permission denied');
+    expect(screen.queryByRole('dialog', { name: 'Run saved' })).toBeNull();
     expect(screen.queryByLabelText('Output')).toBeNull();
     expect(screen.queryByText('Earlier run finished.')).toBeNull();
   });
@@ -1404,7 +1405,7 @@ describe('download', () => {
     });
   });
 
-  test('copies the run to the chosen folder; cancelling copies nothing and shows no error', async () => {
+  test('cancelling the folder chooser copies nothing and shows no error or confirmation', async () => {
     session.run = RUN;
     render(CritiqueScreen);
 
@@ -1412,16 +1413,63 @@ describe('download', () => {
     await userEvent.click(button('Download markdown'));
     expect(copyRun).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Run saved' })).toBeNull();
+  });
 
+  test.each(['Ok', 'Escape', 'the backdrop'])('confirms the saved folder and closes with %s', async (dismiss) => {
+    session.run = RUN;
+    render(CritiqueScreen);
+    const savedPath = '/Users/me/Desktop/home-design-critique';
     vi.mocked(open).mockResolvedValueOnce('/Users/me/Desktop');
-    vi.mocked(copyRun).mockResolvedValue('/Users/me/Desktop/home-design-critique');
+    vi.mocked(copyRun).mockResolvedValue(savedPath);
+
     await userEvent.click(button('Download markdown'));
-    await waitFor(() => expect(copyRun).toHaveBeenCalledWith('home-design-critique', '/Users/me/Desktop'));
-    await screen.findByText('Saved to /Users/me/Desktop/home-design-critique');
+    const dialog = await screen.findByRole('dialog', { name: 'Run saved' });
+    expect(copyRun).toHaveBeenCalledWith(RUN.id, '/Users/me/Desktop');
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain(savedPath);
+    expect(screen.queryByLabelText('Output')?.textContent ?? '').not.toContain('Saved to');
+
+    if (dismiss === 'Escape') {
+      await fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    } else if (dismiss === 'the backdrop') {
+      vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 400, 300));
+      const inside = { clientX: 120, clientY: 120, button: 0 };
+      const outside = { clientX: 20, clientY: 20, button: 0 };
+
+      await fireEvent.pointerDown(dialog, inside);
+      await fireEvent.click(dialog, inside);
+      expect(dialog.open).toBe(true);
+
+      await fireEvent.pointerDown(dialog, inside);
+      await fireEvent.click(dialog, outside);
+      expect(dialog.open).toBe(true);
+
+      await fireEvent.pointerDown(dialog, outside);
+      await fireEvent.click(dialog, outside);
+    } else {
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Ok' }));
+    }
+
+    expect(screen.queryByRole('dialog', { name: 'Run saved' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Design critique' })).toBeTruthy();
   });
 });
 
 describe('linked project notice', () => {
+  test('backdrop clicks do not close a dialog that has not opted in', async () => {
+    session.projectUpdates = [{ path: '/code/acme-mobile', status: 'updated' }];
+    render(CritiqueScreen);
+    const notice = screen.getByRole('dialog', { name: 'Projects updated' });
+    vi.spyOn(notice, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 400, 300));
+    const outside = { clientX: 20, clientY: 20, button: 0 };
+
+    await fireEvent.pointerDown(notice, outside);
+    await fireEvent.click(notice, outside);
+
+    expect(notice.open).toBe(true);
+  });
+
   test('names the projects updated and those skipped with the reason, and can be dismissed', async () => {
     session.projectUpdates = [
       { path: '/code/acme-mobile', status: 'updated' },

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/joe-allen/design-steering/compare/v0.5.0...v0.6.0) (2026-12-31)
+
+
+### Features
+
+* **viewer:** confirm when a run is saved ([#31](https://github.com/joe-allen/design-steering/issues/31)) ([bfe06b5](https://github.com/joe-allen/design-steering/commit/bfe06b50068afe860ef360769e1680578dcd45a2))
+
+
+### Bug Fixes
+
+* **viewer:** stop reporting missing project folders after a run ([#34](https://github.com/joe-allen/design-steering/issues/34)) ([1e5f5e4](https://github.com/joe-allen/design-steering/commit/1e5f5e4e22bce640adfbf6c919ac004234858524))
+
 ## [0.5.0](https://github.com/joe-allen/design-steering/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 

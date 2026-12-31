@@ -1,7 +1,7 @@
 <script>
   import { open } from '@tauri-apps/plugin-dialog';
   import { getCurrentWindow } from '@tauri-apps/api/window';
-  import { Button, LinkPages, SyncLabel, SyncReplaceDialog } from '$lib/components';
+  import { Button, ConfirmDialog, LinkPages, SyncLabel, SyncReplaceDialog } from '$lib/components';
 
   import {
     lintDesign,
@@ -263,20 +263,20 @@
   const severityLabel = { error: 'Error', warning: 'Warning', info: 'Note' };
 </script>
 
-<section class="project">
+<div class="toolbar">
+  <div class="toolbar__start">
+    <h1 class="toolbar__title">{name}</h1>
+  </div>
+  <div class="toolbar__end">
+    {#if unsaved}<span class="tag">Unsaved changes</span>{/if}
+    <Button disabled={busy || info?.missing} onclick={save}>Save</Button>
+    <Button disabled={busy} onclick={chooseSaveAs}>Save As…</Button>
+  </div>
+</div>
+
+<section class="project scroll">
   <!-- <button type="button" class="action back" onclick={onback}>All projects</button> -->
 
-  <div class="e-project__title-action">
-    <div>
-      <h1>{name}</h1>
-      <p class="path text-muted">{path}</p>
-    </div>
-    {#if unsaved}<span class="tag">Unsaved changes</span>{/if}
-    <span class="split">
-      <Button disabled={busy || info?.missing} onclick={save}>Save</Button>
-      <Button disabled={busy} onclick={chooseSaveAs}>Save As…</Button>
-    </span>
-  </div>
   <div class="head-actions"></div>
 
   {#if error}<p class="note error" role="alert">{error}</p>{/if}
@@ -286,26 +286,24 @@
   {/if}
 
   {#if saveAsChoice}
-    <div class="confirm" role="alertdialog" aria-label="Files already in the folder">
-      <p>The chosen folder already has: {saveAsChoice.conflicts.join(', ')}.</p>
-      <div class="confirm__actions">
-        <Button variant="destructive" size="sm" onclick={() => finishSaveAs(saveAsChoice.to, 'replace')}>
-          Replace
-        </Button>
-        <Button size="sm" onclick={() => finishSaveAs(saveAsChoice.to, 'keep')}>Keep the files already there</Button>
-        <Button variant="ghost" size="sm" onclick={() => (saveAsChoice = null)}>Cancel</Button>
-      </div>
-    </div>
+    <ConfirmDialog title="Files already in the folder" oncancel={() => (saveAsChoice = null)}>
+      The chosen folder already has: {saveAsChoice.conflicts.join(', ')}.
+      {#snippet actions()}
+        <Button variant="ghost" onclick={() => (saveAsChoice = null)}>Cancel</Button>
+        <Button onclick={() => finishSaveAs(saveAsChoice.to, 'keep')}>Keep the files already there</Button>
+        <Button variant="destructive" onclick={() => finishSaveAs(saveAsChoice.to, 'replace')}>Replace</Button>
+      {/snippet}
+    </ConfirmDialog>
   {/if}
 
   {#if conflict}
-    <div class="confirm" role="alertdialog" aria-label="Project file changed">
-      <p>design-steering.json was changed outside the app. Keep the links from the folder or your unsaved links?</p>
-      <div class="confirm__actions">
-        <Button size="sm" onclick={() => resolveConflict(true)}>Use the folder's links</Button>
-        <Button size="sm" onclick={() => resolveConflict(false)}>Keep my unsaved links</Button>
-      </div>
-    </div>
+    <ConfirmDialog title="Project file changed">
+      design-steering.json was changed outside the app. Keep the links from the folder or your unsaved links?
+      {#snippet actions()}
+        <Button onclick={() => resolveConflict(true)}>Use the folder's links</Button>
+        <Button onclick={() => resolveConflict(false)}>Keep my unsaved links</Button>
+      {/snippet}
+    </ConfirmDialog>
   {/if}
 
   {#if info?.missing}
@@ -336,138 +334,174 @@
       </ul>
     {/if}
 
-    <h2>Critiques</h2>
-    {#if draft.length === 0}
-      <p class="note">No critiques are linked yet.</p>
-    {:else}
-      <ul>
-        {#each draft as link (linkKey(link))}
-          {@const item = stateFor(link)}
-          {@const page = pageFor(link)}
-          {@const label = link.title || link.runName || 'Untitled page'}
-          <li class="critique">
-            <div class="title">
-              <strong>{label}</strong>
-              {#if page}<span class="muted">{formatDate(page.modifiedMs)}</span>{/if}
-              {#if page?.partial}<span class="tag">Partial export</span>{/if}
-              <div class="note">{linkStatus(link)}</div>
+    <div class="e-project__main-content">
+      <div class="e-project__location">
+        <h2 class="font-bold">Project</h2>
+        <ul>
+          <li class="flex w-full justify-between py-0">
+            <div class="flex gap-2">
+              <span class="title">Location</span>
+              <p class="path" title={path}>{path}</p>
             </div>
-            <div class="row">
-              <Button aria-label={`Open ${label}`} disabled={!page} onclick={() => openRun(page.newestRunId)}>
-                Open
-              </Button>
-              <Button disabled={pullBlocked} onclick={() => syncPage(() => pullLinkedPage(link))}>
-                <SyncLabel />
-              </Button>
-              {#if item?.copyExists && !item.unchanged && item.hasRun}
-                <Button aria-label={`Replace ${label} with latest`} onclick={() => (confirmingReplace = link)}>
-                  Replace with latest
-                </Button>
-              {/if}
-              <Button aria-label={`Unlink ${label}`} onclick={() => unlink(link)}>Unlink</Button>
-            </div>
+            <Button variant="secondary" aria-label="Open project folder" onclick={() => openItem('')}>Open</Button>
           </li>
-        {/each}
-      </ul>
-    {/if}
-
-    {#if confirmingReplace}
-      <div class="confirm" role="alertdialog" aria-label="Confirm replace">
-        <p>
-          Replace the copy of “{confirmingReplace.title || confirmingReplace.runName}” with the newest run? Changes made
-          in the folder will be lost.
-        </p>
-        <div class="confirm__actions">
-          <Button variant="destructive" size="sm" onclick={replaceWithLatest}>Replace</Button>
-          <Button variant="ghost" size="sm" onclick={() => (confirmingReplace = null)}>Cancel</Button>
+          <li class="flex w-full justify-between py-0">
+            <div class="flex gap-2">
+              <span class="title">Critiques</span>
+              <p class="text-muted">{draft.length}</p>
+            </div>
+            <Button variant="secondary" disabled={linking} onclick={() => (linking = true)}>Add critique</Button>
+          </li>
+        </ul>
+      </div>
+      <div class="e-project__critiques">
+        <h2 class="font-bold">Critiques</h2>
+        {#if draft.length === 0}
+          <p class="note">No critiques are linked yet.</p>
+        {:else}
+          <ul>
+            {#each draft as link (linkKey(link))}
+              {@const item = stateFor(link)}
+              {@const page = pageFor(link)}
+              {@const label = link.title || link.runName || 'Untitled page'}
+              <li class="critique">
+                <div class="title">
+                  <p>{label}</p>
+                  {#if page?.partial}<span class="tag">Partial export</span>{/if}
+                  {#if page}<span class="muted">{formatDate(page.modifiedMs)}: </span>{/if}
+                  <span class="note">{linkStatus(link)}</span>
+                </div>
+                <div class="row">
+                  <Button disabled={pullBlocked} onclick={() => syncPage(() => pullLinkedPage(link))}>
+                    <SyncLabel />
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    aria-label={`Open ${label}`}
+                    disabled={!page}
+                    onclick={() => openRun(page.newestRunId)}
+                  >
+                    Open
+                  </Button>
+                  {#if item?.copyExists && !item.unchanged && item.hasRun}
+                    <Button
+                      variant="secondary"
+                      aria-label={`Replace ${label} with latest`}
+                      onclick={() => (confirmingReplace = link)}
+                    >
+                      Replace with latest
+                    </Button>
+                  {/if}
+                  <Button variant="destructive" aria-label={`Unlink ${label}`} onclick={() => unlink(link)}>
+                    Remove
+                  </Button>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if confirmingReplace}
+          <ConfirmDialog title="Replace copy?" oncancel={() => (confirmingReplace = null)}>
+            Replace the copy of “{confirmingReplace.title || confirmingReplace.runName}” with the newest run? Changes
+            made in the folder will be lost.
+            {#snippet actions()}
+              <Button variant="ghost" onclick={() => (confirmingReplace = null)}>Cancel</Button>
+              <Button variant="destructive" onclick={replaceWithLatest}>Replace</Button>
+            {/snippet}
+          </ConfirmDialog>
+        {/if}
+        {#if linking}
+          <LinkPages linked={draft} onconfirm={addLinks} oncancel={() => (linking = false)} />
+        {/if}
+      </div>
+      <div class="e-project__files">
+        <div class="e-project__files--files">
+          <h2 class="font-bold">Files</h2>
+          <ul>
+            {#each info.files as file (file)}
+              <li>
+                <span class="title">{file}</span>
+                <div class="actions">
+                  <Button variant="ghost" onclick={runLint}>Run audit</Button>
+                  <Button variant="secondary" aria-label={`Open ${file}`} onclick={() => openItem(file)}>Open</Button>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        </div>
+        <div class="e-project__files--designmd">
+          <h2>Audit of DESIGN.md</h2>
+          <div class="lint" aria-label="DESIGN.md check">
+            {#if !lint}
+              <p class="note">Checking…</p>
+            {:else if lint.kind === 'findings'}
+              <p class="text-muted">
+                {lint.summary.errors} errors, {lint.summary.warnings} warnings, {lint.summary.infos} notes
+              </p>
+              <ul>
+                {#each lint.findings as finding, index (index)}
+                  <li class="finding">
+                    <div>
+                      <p class={`${severityLabel[finding.severity].toLowerCase()}`}>
+                        {severityLabel[finding.severity] ?? finding.severity}:
+                      </p>
+                      {#if finding.path}<code>{finding.path}</code>{/if}
+                      <p>{finding.message}</p>
+                    </div>
+                  </li>
+                {/each}
+              </ul>
+            {:else if lint.kind === 'missing'}
+              <p class="note">DESIGN.md is missing.</p>
+            {:else}
+              <p class="note error">{lint.message}</p>
+            {/if}
+          </div>
         </div>
       </div>
-    {/if}
-
-    {#if linking}
-      <LinkPages linked={draft} onconfirm={addLinks} oncancel={() => (linking = false)} />
-    {:else}
-      <div class="actions">
-        <Button onclick={() => (linking = true)}>Link critiques</Button>
-      </div>
-    {/if}
-
-    <h2>Files</h2>
-    <ul>
-      {#each info.files as file (file)}
-        <li>
-          <span class="title">{file}</span>
-          <Button aria-label={`Open ${file}`} onclick={() => openItem(file)}>Open</Button>
-        </li>
-      {/each}
-      <li>
-        <span class="title muted">Project folder</span>
-        <Button aria-label="Open project folder" onclick={() => openItem('')}>Open</Button>
-      </li>
-    </ul>
-
-    <h2>DESIGN.md check</h2>
-    <div class="lint" aria-label="DESIGN.md check">
-      {#if !lint}
-        <p class="note">Checking…</p>
-      {:else if lint.kind === 'findings'}
-        <p>{lint.summary.errors} errors, {lint.summary.warnings} warnings, {lint.summary.infos} notes</p>
-        <ul>
-          {#each lint.findings as finding, index (index)}
-            <li class="finding">
-              <span class={`${severityLabel[finding.severity].toLowerCase()} tag`}>
-                {severityLabel[finding.severity] ?? finding.severity}
-              </span>
-              {#if finding.path}<code>{finding.path}</code>{/if}
-              <span>{finding.message}</span>
-            </li>
-          {/each}
-        </ul>
-      {:else if lint.kind === 'missing'}
-        <p class="note">DESIGN.md is missing.</p>
-      {:else}
-        <p class="note error">{lint.message}</p>
-      {/if}
-      <div class="actions"><Button onclick={runLint}>Check again</Button></div>
     </div>
   {/if}
 </section>
 
 <style>
   .project {
-    max-inline-size: 720px;
+    max-inline-size: 100%;
   }
 
-  .e-project__title-action {
+  .e-project__main-content {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 16px;
-    margin-block-end: 16px;
+    flex-direction: column;
+    gap: 2rem;
+
+    & [class^='e-project__'] {
+      background: var(--background);
+      padding: 1rem;
+      border-radius: var(--radius);
+    }
   }
 
-  h1 {
-    margin-block-end: 4px;
-  }
-
-  h2 {
+  /* h2 {
     margin-block: 24px 8px;
     font-size: 13px;
     text-transform: uppercase;
-  }
+  } */
 
   .path {
-    color: var(--muted-foreground);
     margin: 0;
+    overflow: hidden;
+    color: var(--muted-foreground);
     font-size: 13px;
-    word-break: break-all;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .toolbar__end .tag {
+    align-self: center;
   }
 
   .head-actions,
-  .split,
   .row,
-  .actions,
-  .confirm__actions {
+  .actions {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -476,10 +510,6 @@
   .row {
     flex-wrap: wrap;
     justify-content: flex-end;
-  }
-
-  .actions {
-    margin-block-start: 16px;
   }
 
   ul {
@@ -498,9 +528,12 @@
     font-size: 14px;
   }
 
-  li.finding {
-    align-items: baseline;
-    flex-wrap: wrap;
+  .e-project__location li {
+    padding: 0;
+
+    &:first-of-type {
+      padding-block-start: 1rem;
+    }
   }
 
   .title {
@@ -522,18 +555,5 @@
 
   .note.error {
     color: var(--danger);
-  }
-
-  .confirm {
-    margin-block: 16px;
-    padding-block: 12px;
-    padding-inline: 16px;
-    border-radius: var(--radius);
-    background: var(--card);
-  }
-
-  .confirm p {
-    margin-block: 0 12px;
-    font-size: 14px;
   }
 </style>

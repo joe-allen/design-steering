@@ -3,14 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import App from './App.svelte';
 import { disk } from './test/fake-store.js';
-import { listRuns, readProject, readRun } from './lib/api.js';
-import { session } from './lib/session.svelte.js';
-import { applyLanguage } from './lib/locale.svelte.js';
+import { listRuns, readProject, readRun } from '$lib/api.js';
+import { session } from '$lib/session.svelte.js';
+import { applyLanguage } from '$lib/locale.svelte.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('./test/fake-store.js'));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }));
-vi.mock('./lib/api.js', () => ({
+vi.mock('$lib/api.js', () => ({
   detectNode: vi.fn(),
   startRun: vi.fn(),
   listRuns: vi.fn().mockResolvedValue([]),
@@ -42,7 +42,7 @@ beforeEach(() => {
   Object.assign(session, {
     screen: 'critique',
     run: null,
-    newPage: false,
+    formOpen: false,
     projectPath: null,
     creatingProject: false,
     recentRuns: [],
@@ -169,7 +169,7 @@ describe('interface language in the shell', () => {
     const nodePath = await screen.findByLabelText(/Node path/);
     await userEvent.type(nodePath, '/opt/node');
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Interface language' }), 'es');
+    await userEvent.click(screen.getByRole('radio', { name: 'Español' }));
 
     await screen.findByRole('heading', { name: 'Configuración' });
     expect(navItem('Configuración').getAttribute('aria-current')).toBe('page');
@@ -186,7 +186,7 @@ describe('interface language in the shell', () => {
     expect(nodePath.value).toBe('/opt/node');
     expect(session.screen).toBe('settings');
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Idioma de la interfaz' }), 'en');
+    await userEvent.click(screen.getByRole('radio', { name: 'English' }));
     await screen.findByRole('heading', { name: 'Settings' });
     expect(navItem('Projects')).toBeTruthy();
     expect(nodePath.value).toBe('/opt/node');

@@ -39,7 +39,7 @@ const {
   confirmSync,
   savePartialExport,
   discardPartialExport,
-  startNewPage,
+  openCritiqueForm,
   backToCritique,
   openRun,
   removeRun,
@@ -87,7 +87,7 @@ beforeEach(() => {
     run: null,
     pendingCandidate: null,
     syncPrompt: null,
-    newPage: false,
+    formOpen: false,
     draft: { pageUrl: '', runName: '' },
     running: false,
     step: null,
@@ -200,14 +200,14 @@ describe('starting a run from the form', () => {
     expect(session.error).toMatch(/token is missing/);
   });
 
-  test('a successful run clears New page mode; a failed one leaves it and the draft', async () => {
+  test('a successful run closes the critique form; a failed one leaves it open and the draft', async () => {
     session.run = runFor('old-design-critique', { pageUrl: PAGE_B, runName: 'old' });
-    startNewPage();
+    openCritiqueForm();
     session.draft = { pageUrl: PAGE_A, runName: 'new' };
 
     api.startRun.mockRejectedValueOnce('Figma returned 403');
     await getCritique();
-    expect(session.newPage).toBe(true);
+    expect(session.formOpen).toBe(true);
     expect(session.draft).toEqual({ pageUrl: PAGE_A, runName: 'new' });
     expect(session.error).toBe('Figma returned 403');
     expect(session.run.id).toBe('old-design-critique');
@@ -215,7 +215,7 @@ describe('starting a run from the form', () => {
     api.startRun.mockResolvedValueOnce(completed('new-design-critique'));
     api.readRun.mockResolvedValueOnce(runFor('new-design-critique', { pageUrl: PAGE_A, runName: 'new' }));
     await getCritique();
-    expect(session.newPage).toBe(false);
+    expect(session.formOpen).toBe(false);
     expect(session.run.id).toBe('new-design-critique');
   });
 });
@@ -227,7 +227,7 @@ describe('critique layout preference', () => {
     const source = { pageUrl: PAGE_A, runName: 'home' };
     api.readRun.mockResolvedValueOnce(runFor('home-design-critique', source));
     await openRun('home-design-critique');
-    startNewPage();
+    openCritiqueForm();
     backToCritique();
     api.startRun.mockResolvedValue(completed('home-design-critique'));
     api.readRun.mockResolvedValueOnce(runFor('home-design-critique', source));
@@ -318,15 +318,15 @@ describe('critique layout preference', () => {
   });
 });
 
-describe('New page and Back to critique', () => {
-  test('New page clears the run name but keeps the URL; Back returns without fetching', () => {
+describe('critique form and Back to critique', () => {
+  test('opening the form clears the run name but keeps the URL; Back returns without fetching', () => {
     session.run = runFor('a-design-critique', null);
     session.draft = { pageUrl: PAGE_A, runName: 'typed' };
-    startNewPage();
-    expect(session.newPage).toBe(true);
+    openCritiqueForm();
+    expect(session.formOpen).toBe(true);
     expect(session.draft).toEqual({ pageUrl: PAGE_A, runName: '' });
     backToCritique();
-    expect(session.newPage).toBe(false);
+    expect(session.formOpen).toBe(false);
     expect(session.run.id).toBe('a-design-critique');
     expect(api.startRun).not.toHaveBeenCalled();
   });
@@ -400,11 +400,11 @@ describe('Sync comments', () => {
     expect(session.actionsError).toBeNull();
   });
 
-  test('a run without a source starts nothing and says to use New page', async () => {
+  test('a run without a source starts nothing and says to use New critique', async () => {
     session.run = runFor('a-design-critique', null);
     await syncRun();
     expect(api.startRun).not.toHaveBeenCalled();
-    expect(session.error).toMatch(/Use New page/);
+    expect(session.error).toMatch(/Use New critique/);
   });
 });
 
@@ -447,13 +447,13 @@ describe('sidebar lists', () => {
 });
 
 describe('opening a run', () => {
-  test('shows it on Critique and leaves New page mode', async () => {
+  test('shows it on Critique and closes the critique form', async () => {
     session.screen = 'critiques';
-    session.newPage = true;
+    session.formOpen = true;
     api.readRun.mockResolvedValue(runFor('a-design-critique', null));
     await openRun('a-design-critique');
     expect(session.screen).toBe('critique');
-    expect(session.newPage).toBe(false);
+    expect(session.formOpen).toBe(false);
     expect(session.run.id).toBe('a-design-critique');
   });
 });

@@ -7,12 +7,12 @@ Defines the Settings screen and the values it persists, which mirror the options
 ## Requirements
 
 ### Requirement: Settings fields
-The Settings screen SHALL provide a field for the Figma personal access token, toggles for including frame images (default on) and showing the comment author (default off), and an optional Node path. It SHALL NOT provide fields for the Figma page URL or the run name, which are entered on the Critique screen.
+The Settings screen SHALL provide a field for the Figma personal access token, toggles for including frame images (default on), showing the comment author (default off) and playing button sounds (default on), and an optional Node path. It SHALL NOT provide fields for the Figma page URL or the run name, which are entered on the Critique screen.
 
 #### Scenario: First launch defaults
 - **GIVEN** the app has never been configured
 - **WHEN** the user opens Settings
-- **THEN** the token and Node path are empty, the images toggle is on and the author toggle is off
+- **THEN** the token and Node path are empty, the images toggle is on, the author toggle is off and the sound toggle is on
 
 #### Scenario: No page fields
 - **WHEN** the user opens Settings
@@ -113,3 +113,10 @@ Changing the interface language SHALL NOT translate or rewrite critiques, commen
 #### Scenario: Read a critique after switching
 - **WHEN** a user selects Español and reopens a critique containing comments in multiple languages
 - **THEN** the critique and each comment retain their original text
+
+### Requirement: Button sound credit
+The Settings screen SHALL credit Josh Comeau as the author of the button sounds, with a link to his button-sounds project, in the footer next to the existing logo credit.
+
+#### Scenario: Credit shown
+- **WHEN** the user opens Settings
+- **THEN** the footer names Josh Comeau as the author of the button sounds and links to his button-sounds project

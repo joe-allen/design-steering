@@ -1,12 +1,13 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
+import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { disk } from '../test/fake-store.js';
 
 vi.mock('@tauri-apps/plugin-store', async () => import('../test/fake-store.js'));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: vi.fn() }));
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }));
-vi.mock('../lib/api.js', () => ({
+vi.mock('$lib/api.js', () => ({
   detectNode: vi.fn(),
   startRun: vi.fn(),
   savePartialExport: vi.fn(),
@@ -44,11 +45,11 @@ const {
   discardAction,
   retryUncertain,
   pushRun,
-} = await import('../lib/api.js');
-const { initSession, openRun, session, removeRun } = await import('../lib/session.svelte.js');
+} = await import('$lib/api.js');
+const { initSession, openCritiqueForm, openRun, session, removeRun } = await import('$lib/session.svelte.js');
 const { default: CritiqueScreen } = await import('./CritiqueScreen.svelte');
 const { default: Critiques } = await import('./Critiques.svelte');
-const { applyLanguage, selectLanguage } = await import('../lib/locale.svelte.js');
+const { applyLanguage, selectLanguage } = await import('$lib/locale.svelte.js');
 
 const PAGE_A = 'https://www.figma.com/design/A/f?node-id=1-1';
 const PAGE_B = 'https://www.figma.com/design/B/f?node-id=2-2';
@@ -78,7 +79,7 @@ function resetSession() {
     run: null,
     pendingCandidate: null,
     syncPrompt: null,
-    newPage: false,
+    formOpen: false,
     draft: { pageUrl: '', runName: '' },
     running: false,
     step: null,
@@ -213,7 +214,6 @@ describe('page input form', () => {
     expect(screen.getByText(/Comment in home-design-critique \[Resolved\]/)).toBeTruthy();
     expect(button('Sync')).toBeTruthy();
     expect(button('Download markdown')).toBeTruthy();
-    expect(button('New page')).toBeTruthy();
     expect(screen.queryByText(/figd_secret/)).toBeNull();
   });
 
@@ -254,7 +254,6 @@ describe('page input form', () => {
     expect(await screen.findByRole('heading', { name: 'Review partial export' })).toBeTruthy();
     expect(screen.getByText(/The existing run was kept.*creates a new run/)).toBeTruthy();
     expect(button('Sync').disabled).toBe(true);
-    expect(button('New page').disabled).toBe(true);
     expect(button('Unlock critique').disabled).toBe(true);
     expect(screen.getByText(/Comment in home-design-critique/)).toBeTruthy();
 
@@ -462,7 +461,30 @@ describe('image viewer', () => {
   });
 });
 
-describe('toolbar and New page', () => {
+describe('toolbar and the critique form', () => {
+  test('the toolbar shows the run title without adding a second heading', async () => {
+    session.run = { ...RUN, source: { pageUrl: PAGE_A, runName: 'home', title: 'Home page' } };
+    const view = render(CritiqueScreen);
+
+    expect(view.container.querySelector('.toolbar__title').textContent).toBe('Home page');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+
+    view.unmount();
+    session.run = RUN;
+    render(CritiqueScreen);
+    expect(document.querySelector('.toolbar__title').textContent).toBe('Design critique');
+  });
+
+  test('the document title follows the open critique so a saved PDF is named after it', () => {
+    document.title = 'Design Steering';
+    session.run = { ...RUN, source: { pageUrl: PAGE_A, runName: 'home', title: 'Home page' } };
+    const view = render(CritiqueScreen);
+    expect(document.title).toBe('Home page');
+
+    view.unmount();
+    expect(document.title).toBe('Design Steering');
+  });
+
   test('the download menu exports in the chosen format, and the button repeats it', async () => {
     const print = vi.spyOn(window, 'print').mockImplementation(() => {});
     session.run = RUN;
@@ -526,34 +548,34 @@ describe('toolbar and New page', () => {
     await userEvent.click(button('Sync'));
 
     expect((await screen.findByRole('status')).textContent).toContain('Generating the critique');
-    for (const name of ['Get critique', 'Sync', 'New page', 'Download markdown', 'Back to critique']) {
+    for (const name of ['Get critique', 'Sync', 'Download markdown', 'Back to critique']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
 
     finish(completed(RUN.id));
     await screen.findByRole('heading', { name: 'Refreshed' });
     expect(button('Sync')).toBeTruthy();
-    expect(button('New page')).toBeTruthy();
   });
 
-  test('Sync on a run with no recorded page says to use New page', async () => {
+  test('Sync on a run with no recorded page says to use New critique', async () => {
     session.run = makeRun('old-design-critique', null);
     render(CritiqueScreen);
     await userEvent.click(button('Sync'));
-    expect((await screen.findByRole('alert')).textContent).toContain('Use New page');
+    expect((await screen.findByRole('alert')).textContent).toContain('Use New critique');
     expect(startRun).not.toHaveBeenCalled();
   });
 
-  test('New page shows the form with only Back to critique; Back returns the same critique without fetching', async () => {
+  test('opening the form over a critique shows only Back to critique; Back returns the same critique without fetching', async () => {
     session.run = RUN;
     session.draft = { pageUrl: PAGE_B, runName: 'typed' };
     render(CritiqueScreen);
 
-    await userEvent.click(button('New page'));
+    await openCritiqueForm();
+    await tick();
     expect(urlInput().value).toBe(PAGE_B);
     expect(nameInput().value).toBe('');
     expect(button('Back to critique')).toBeTruthy();
-    for (const name of ['New page', 'Sync', 'Download markdown']) {
+    for (const name of ['Sync', 'Download markdown']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(screen.queryByText(/Comment in home-design-critique/)).toBeNull();
@@ -564,10 +586,11 @@ describe('toolbar and New page', () => {
     expect(startRun).not.toHaveBeenCalled();
   });
 
-  test('a failed new-page run keeps the form and values, and Back still returns to the earlier critique', async () => {
+  test('a failed run from the form keeps the form and values, and Back still returns to the earlier critique', async () => {
     session.run = RUN;
     render(CritiqueScreen);
-    await userEvent.click(button('New page'));
+    await openCritiqueForm();
+    await tick();
     await userEvent.clear(urlInput());
     await userEvent.type(urlInput(), PAGE_B);
     await userEvent.type(nameInput(), 'other');
@@ -582,10 +605,11 @@ describe('toolbar and New page', () => {
     expect(screen.getByText(/Comment in home-design-critique/)).toBeTruthy();
   });
 
-  test('a successful new-page run replaces the critique', async () => {
+  test('a successful run from the form replaces the critique', async () => {
     session.run = RUN;
     render(CritiqueScreen);
-    await userEvent.click(button('New page'));
+    await openCritiqueForm();
+    await tick();
     await userEvent.clear(urlInput());
     await userEvent.type(urlInput(), PAGE_B);
     vi.mocked(startRun).mockResolvedValue(completed('other-design-critique'));
@@ -621,6 +645,7 @@ describe('download', () => {
     await userEvent.click(button('Download markdown'));
 
     expect((await screen.findByRole('alert')).textContent).toContain('Could not save the run: Permission denied');
+    expect(screen.queryByRole('dialog', { name: 'Run saved' })).toBeNull();
     expect(screen.queryByLabelText('Output')).toBeNull();
     expect(screen.queryByText('Earlier run finished.')).toBeNull();
   });
@@ -1380,7 +1405,7 @@ describe('download', () => {
     });
   });
 
-  test('copies the run to the chosen folder; cancelling copies nothing and shows no error', async () => {
+  test('cancelling the folder chooser copies nothing and shows no error or confirmation', async () => {
     session.run = RUN;
     render(CritiqueScreen);
 
@@ -1388,33 +1413,99 @@ describe('download', () => {
     await userEvent.click(button('Download markdown'));
     expect(copyRun).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Run saved' })).toBeNull();
+  });
 
+  test.each(['Ok', 'Escape', 'the backdrop'])('confirms the saved folder and closes with %s', async (dismiss) => {
+    session.run = RUN;
+    render(CritiqueScreen);
+    const savedPath = '/Users/me/Desktop/home-design-critique';
     vi.mocked(open).mockResolvedValueOnce('/Users/me/Desktop');
-    vi.mocked(copyRun).mockResolvedValue('/Users/me/Desktop/home-design-critique');
+    vi.mocked(copyRun).mockResolvedValue(savedPath);
+
     await userEvent.click(button('Download markdown'));
-    await waitFor(() => expect(copyRun).toHaveBeenCalledWith('home-design-critique', '/Users/me/Desktop'));
-    await screen.findByText('Saved to /Users/me/Desktop/home-design-critique');
+    const dialog = await screen.findByRole('dialog', { name: 'Run saved' });
+    expect(copyRun).toHaveBeenCalledWith(RUN.id, '/Users/me/Desktop');
+    expect(dialog.open).toBe(true);
+    expect(dialog.textContent).toContain(savedPath);
+    expect(screen.queryByLabelText('Output')?.textContent ?? '').not.toContain('Saved to');
+
+    if (dismiss === 'Escape') {
+      await fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    } else if (dismiss === 'the backdrop') {
+      vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 400, 300));
+      const inside = { clientX: 120, clientY: 120, button: 0 };
+      const outside = { clientX: 20, clientY: 20, button: 0 };
+
+      await fireEvent.pointerDown(dialog, inside);
+      await fireEvent.click(dialog, inside);
+      expect(dialog.open).toBe(true);
+
+      await fireEvent.pointerDown(dialog, inside);
+      await fireEvent.click(dialog, outside);
+      expect(dialog.open).toBe(true);
+
+      await fireEvent.pointerDown(dialog, outside);
+      await fireEvent.click(dialog, outside);
+    } else {
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Ok' }));
+    }
+
+    expect(screen.queryByRole('dialog', { name: 'Run saved' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Design critique' })).toBeTruthy();
   });
 });
 
 describe('linked project notice', () => {
+  test('backdrop clicks do not close a dialog that has not opted in', async () => {
+    session.projectUpdates = [{ path: '/code/acme-mobile', status: 'updated' }];
+    render(CritiqueScreen);
+    const notice = screen.getByRole('dialog', { name: 'Projects updated' });
+    vi.spyOn(notice, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 400, 300));
+    const outside = { clientX: 20, clientY: 20, button: 0 };
+
+    await fireEvent.pointerDown(notice, outside);
+    await fireEvent.click(notice, outside);
+
+    expect(notice.open).toBe(true);
+  });
+
   test('names the projects updated and those skipped with the reason, and can be dismissed', async () => {
     session.projectUpdates = [
       { path: '/code/acme-mobile', status: 'updated' },
       { path: '/code/acme-web', status: 'changed' },
     ];
     render(CritiqueScreen);
-    const notice = screen.getByRole('status', { name: 'Linked projects' });
-    expect(within(notice).getByText('Updated in acme-mobile.')).toBeTruthy();
+    const notice = screen.getByRole('dialog', { name: 'Projects updated' });
+    expect(within(notice).getByRole('listitem').textContent.trim()).toBe('acme-mobile');
     expect(within(notice).getByText('Skipped acme-web: its copy was changed')).toBeTruthy();
 
     await userEvent.click(within(notice).getByRole('button', { name: 'Dismiss' }));
-    expect(screen.queryByRole('status', { name: 'Linked projects' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Projects updated' })).toBeNull();
+  });
+
+  test('Escape dismisses the notice', async () => {
+    session.projectUpdates = [{ path: '/code/acme-mobile', status: 'updated' }];
+    render(CritiqueScreen);
+    const notice = screen.getByRole('dialog', { name: 'Projects updated' });
+    notice.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Projects updated' })).toBeNull());
+    expect(session.projectUpdates).toBeNull();
+  });
+
+  test('an updated project opens it on the Projects screen and closes the notice', async () => {
+    session.projectUpdates = [{ path: '/code/acme-mobile', status: 'updated' }];
+    render(CritiqueScreen);
+    const notice = screen.getByRole('dialog', { name: 'Projects updated' });
+    await userEvent.click(within(notice).getByRole('button', { name: 'acme-mobile' }));
+    await waitFor(() => expect(session.projectPath).toBe('/code/acme-mobile'));
+    expect(session.screen).toBe('projects');
+    expect(session.projectUpdates).toBeNull();
   });
 
   test('shows no notice when no project links the page', () => {
     render(CritiqueScreen);
-    expect(screen.queryByRole('status', { name: 'Linked projects' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Projects updated' })).toBeNull();
   });
 });
 

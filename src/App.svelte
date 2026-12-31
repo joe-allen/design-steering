@@ -13,14 +13,15 @@
     openProjectFromSidebar,
     openRunFromSidebar,
     session,
-  } from './lib/session.svelte.js';
-  import { projectName } from './lib/projects.js';
+  } from '$lib/session.svelte.js';
+  import { projectName } from '$lib/projects.js';
   import { Button } from '$lib/components';
+  import { Plus } from '$lib/icons';
   import logo from '../ui-design/logo.svg';
 
   const onProjects = $derived(session.screen === 'projects');
   const projectsHeadingActive = $derived(onProjects && !session.projectPath && !session.creatingProject);
-  const runActive = (run) => session.screen === 'critique' && !session.newPage && session.run?.id === run.id;
+  const runActive = (run) => session.screen === 'critique' && !session.formOpen && session.run?.id === run.id;
 
   initSession();
 </script>
@@ -28,6 +29,31 @@
 <div class="layout">
   <aside class="sidebar">
     <div class="brand">
+      <div class="titlebar" data-tauri-drag-region></div>
+      <!-- <div class="titlebar" data-tauri-drag-region>
+          <div class="titlebar-left" data-tauri-drag-region>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="self-start aria-[current=page]:bg-secondary"
+              aria-label="Settings"
+              aria-current={session.screen === 'settings' ? 'page' : undefined}
+              onclick={() => navigateTo('settings')}
+            >
+              <PanelLeft class="text-foreground" strokeWidth={2} />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              class="self-start aria-[current=page]:bg-secondary"
+              aria-label="Settings"
+              aria-current={session.screen === 'settings' ? 'page' : undefined}
+              onclick={() => navigateTo('settings')}
+            >
+              <Cog class="text-foreground" strokeWidth={1.5} />
+            </Button>
+          </div>
+        </div> -->
       <img class="logo" src={logo} alt="" width="92" height="92" />
       <!-- @wc-ignore -->
       <span class="brand-name font-sans">Design<br />Steering</span>
@@ -37,13 +63,15 @@
         <div class="group-head">
           <Button
             variant="ghost"
-            class="font-bold uppercase aria-[current=page]:bg-secondary"
+            class="font-bold uppercase"
             aria-current={projectsHeadingActive ? 'page' : undefined}
             onclick={() => goToList('projects')}
           >
             Projects
           </Button>
-          <Button variant="ghost" size="icon" aria-label="New project" onclick={newProject}>+</Button>
+          <Button variant="ghost" size="icon" aria-label="New project" onclick={newProject}>
+            <Plus class="text-foreground" strokeWidth={2} />
+          </Button>
         </div>
         <ul class="e-nav__list">
           {#each session.recentProjects as project (project.path)}
@@ -73,7 +101,9 @@
           >
             Critiques
           </Button>
-          <Button variant="ghost" size="icon" aria-label="New critique" onclick={newCritique}>+</Button>
+          <Button variant="ghost" size="icon" aria-label="New critique" onclick={newCritique}>
+            <Plus class="text-foreground" strokeWidth={2} />
+          </Button>
         </div>
         <ul class="e-nav__list">
           {#each session.recentRuns as run (run.id)}
@@ -136,9 +166,9 @@
   .layout {
     display: grid;
     grid-template-columns: 224px 1fr;
-    gap: 24px;
+    gap: 24px 12px;
     block-size: 100vh;
-    padding: 24px;
+    padding: 24px 24px;
     box-sizing: border-box;
     overflow: hidden;
   }
@@ -153,7 +183,8 @@
   .brand {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
+    padding-block-start: 24px;
     margin-block-end: 2rem;
   }
 
@@ -211,9 +242,37 @@
   .panel {
     position: relative;
     min-block-size: 0;
-    max-block-size: calc(100vh - 48px);
+    max-block-size: 100vh;
     overflow: hidden;
     border-radius: calc(var(--radius) * 4);
     background: var(--muted);
   }
+
+  .titlebar {
+    content: '';
+    position: absolute;
+    width: 100vw;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    height: 32px;
+    display: flex;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* .titlebar {
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 112px;
+    padding-right: 24px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .titlebar-left {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  } */
 </style>

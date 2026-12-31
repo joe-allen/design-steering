@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   user: false,
   links: true,
   nodePath: '',
+  sound: true,
 });
 
 export async function loadSettings() {

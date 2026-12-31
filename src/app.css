@@ -37,8 +37,8 @@
   --secondary-foreground: oklch(0.21 0.006 285.885);
   --muted: oklch(0.963 0.002 197.1);
   --muted-foreground: oklch(0.56 0.021 213.5);
-  --accent: oklch(0.5 0.134 242.749);
-  --accent-foreground: oklch(0.977 0.013 236.62);
+  --accent: oklch(0.148 0.004 228.8);
+  --accent-foreground: oklch(1 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.925 0.005 214.3);
   --input: oklch(0.925 0.005 214.3);
@@ -54,7 +54,7 @@
   --sidebar-primary: oklch(1 0 0);
   --sidebar-primary-foreground: oklch(0.218 0.008 223.9);
   --sidebar-accent: oklch(0.588 0.158 241.966);
-  --sidebar-accent-foreground: oklch(0.977 0.013 236.62);
+  --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: oklch(0.925 0.005 214.3);
   --sidebar-ring: oklch(0.723 0.014 214.4);
 }
@@ -72,8 +72,8 @@
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.275 0.011 216.9);
   --muted-foreground: oklch(0.723 0.014 214.4);
-  --accent: oklch(0.443 0.11 240.79);
-  --accent-foreground: oklch(0.977 0.013 236.62);
+  --accent: oklch(0.148 0.004 228.8);
+  --accent-foreground: oklch(1 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
@@ -172,6 +172,7 @@ h1 {
   text-transform: uppercase;
 }
 
+/* The screen is the only scroller, so sticky toolbars, comment lists, and footers share it. */
 .screen {
   container-name: screen;
   container-type: inline-size;
@@ -179,19 +180,52 @@ h1 {
   display: flex;
   flex-direction: column;
   block-size: 100%;
-  padding: 16px 8px 16px 0;
   gap: 16px;
   overflow: auto;
+  scrollbar-width: thin;
 }
 
+/* Grows to fill short screens; never shrinks, so long content overflows the screen instead. */
 .scroll {
-  flex: 1;
-  min-block-size: 0;
-  overflow: auto;
-  padding: 32px;
-  scrollbar-width: thin;
-  scrollbar-gutter: stable;
-  scrollbar-color: var(--muted-foreground) var(--muted);
+  flex: 1 0 auto;
+  padding: 0 32px 32px;
+}
+
+/* A screen's top bar, pinned to the screen's scroller. Place it directly in .screen, before .scroll. */
+.toolbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 24px 32px;
+  justify-content: space-between;
+  background: var(--secondary);
+  gap: 16px;
+}
+
+.toolbar__start,
+.toolbar__end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.toolbar__start {
+  flex-wrap: nowrap;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.toolbar__title {
+  margin: 0;
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 input {
@@ -245,22 +279,46 @@ input {
     display: none !important;
   }
 
+  /* WebKit lays out print pages wider than the paper, so the two-column grid can apply, and it
+     slices grid items across pages, ignoring the break rules below. Print one column instead. */
+  .critique,
+  .critique > .frame {
+    display: block !important;
+  }
+
+  .critique > .frame > ul {
+    position: static !important;
+  }
+
   /* One frame per page; the first follows the heading. */
   .critique > .frame ~ .frame {
     break-before: page;
   }
 
-  /* Fit each image (and its pin overlay) on a single page instead of splitting it. */
-  .critique .screen-image {
-    inline-size: fit-content !important;
-    max-inline-size: 100% !important;
+  /* Keep each image whole. Its inner wrappers are an inline span and a <button>, where WebKit does
+     not apply break-inside, so the outermost wrapper becomes a plain block that avoids breaks. */
+  .critique .e-frame__img,
+  .critique .e-frame__img > p,
+  .critique .image-zoom {
+    display: block !important;
     break-inside: avoid;
   }
 
+  .critique .screen-image {
+    inline-size: fit-content !important;
+    max-inline-size: 90% !important;
+    /* !important: the component's scoped .screen-image rule (margin-inline: 0) is more specific. */
+    margin-inline: auto !important;
+    margin-block-end: 48px !important;
+    break-inside: avoid;
+  }
+
+  /* vh is not reliably the page height when printing, so cap it in page units too: 200mm fits the
+     printable height of A4 and Letter at 16mm margins, with room for the wrapper's border and margin. */
   .critique img {
     inline-size: auto !important;
     max-inline-size: 100% !important;
-    max-block-size: 85vh !important;
+    max-block-size: min(85vh, 200mm) !important;
     break-inside: avoid;
   }
 }

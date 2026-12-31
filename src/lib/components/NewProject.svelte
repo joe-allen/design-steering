@@ -144,7 +144,7 @@
 </script>
 
 <section class="new-project">
-  <h1>New project</h1>
+  <h1 class="font-bold">New project</h1>
 
   {#if error}<p class="note error" role="alert">{error}</p>{/if}
 
@@ -238,7 +238,7 @@
 
 <style>
   .new-project {
-    max-inline-size: 560px;
+    max-inline-size: 100%;
   }
 
   form {

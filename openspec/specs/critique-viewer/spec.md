@@ -70,7 +70,7 @@ With no critique loaded, the Critique screen SHALL show the page input form inst
 - **THEN** the Critique screen shows the form with an empty URL input and no "Back to critique" control
 
 ### Requirement: Rendered critique
-When a run finishes or is opened, the Critique screen SHALL show "New page", "Download markdown", and a context-sensitive Sync or Save action above the scrollable critique. It SHALL preserve the headings, paragraphs, checklist items, frame images and numbered pin circles in both modes. New critiques SHALL contain one checklist item per Figma thread, with its pin number linked to the root comment and replies nested below it.
+When a run finishes or is opened, the Critique screen SHALL show "Download markdown" and a context-sensitive Sync or Save action above the scrollable critique. It SHALL preserve the headings, paragraphs, checklist items, frame images and numbered pin circles in both modes. New critiques SHALL contain one checklist item per Figma thread, with its pin number linked to the root comment and replies nested below it.
 
 #### Scenario: Show the new run
 - **WHEN** a run succeeds
@@ -170,6 +170,28 @@ The "Download markdown" action SHALL copy the fetched snapshot and its supportin
 - **WHEN** the user cancels the folder chooser
 - **THEN** nothing is copied and no error is shown
 
+### Requirement: Saved run confirmation
+After "Download markdown" copies a run, the Critique screen SHALL confirm it in a modal dialog that names the folder the copy was saved to. The dialog SHALL close with its "Ok" button or Escape and leave the critique unchanged. The saved folder SHALL NOT also be shown in the output area. Cancelling the folder chooser or a failed copy SHALL NOT open the dialog.
+
+#### Scenario: Successful download is confirmed in a dialog
+- **GIVEN** a critique is displayed
+- **WHEN** the user exports it as MD and chooses a destination folder, and the copy succeeds
+- **THEN** a "Run saved" dialog opens and shows the full path of the folder that was created
+- **AND** no "Saved to" output line is shown on the Critique screen
+
+#### Scenario: Dismissing the dialog
+- **GIVEN** the "Run saved" dialog is open
+- **WHEN** the user clicks "Ok" or presses Escape
+- **THEN** the dialog closes and the same critique is still displayed
+
+#### Scenario: Cancelled chooser shows no dialog
+- **WHEN** the user cancels the folder chooser
+- **THEN** no dialog opens, nothing is copied and no error is shown
+
+#### Scenario: Failed copy shows the error, not the dialog
+- **WHEN** the copy fails
+- **THEN** the "Could not save the run" error is shown and no "Run saved" dialog opens
+
 ### Requirement: Critique download control
 The critique screen toolbar SHALL offer a download control with MD and PDF formats. Exporting as MD SHALL ask for a folder and save a copy of the run there. Choosing a format from its menu SHALL select that format and immediately export in it, and clicking the download button SHALL export in the currently selected format.
 
@@ -223,29 +245,6 @@ The Critiques list screen SHALL provide a search box that filters the list to en
 - **WHEN** the typed text matches no entry
 - **THEN** the list is empty and says no runs match
 
-### Requirement: New page
-The "New page" action SHALL show the page input form in place of the critique and its toolbar, with a "Back to critique" control that returns to the critique that was displayed. A run started from the form SHALL replace the displayed critique when it succeeds.
-
-#### Scenario: Open the form
-- **GIVEN** a critique is displayed
-- **WHEN** the user clicks "New page"
-- **THEN** the page input form is shown with a "Back to critique" control in place of the toolbar
-
-#### Scenario: Back to Comments
-- **GIVEN** the form was opened with "New page"
-- **WHEN** the user clicks "Back to critique"
-- **THEN** the previously displayed critique and its toolbar are shown again and nothing was fetched
-
-#### Scenario: New page run replaces the critique
-- **GIVEN** the form was opened with "New page" and a page URL and run name are entered
-- **WHEN** the user clicks "Get critique" and the run succeeds
-- **THEN** the new run's critique is displayed
-
-#### Scenario: Failed run keeps the form
-- **GIVEN** the form was opened with "New page"
-- **WHEN** a run started from it fails
-- **THEN** the error is shown, the form keeps what the user entered, and "Back to critique" still returns to the earlier critique
-
 ### Requirement: Sync replaces the displayed run
 The action, labeled "Sync" with the Figma logo beside the word, SHALL fetch the page the displayed critique came from, and on success SHALL replace that run in place and show it. It SHALL NOT add a second entry to the Critiques list. If the fetch is partial, the partial review SHALL apply and accepting it SHALL save a new run rather than replace the displayed one.
 
@@ -265,11 +264,11 @@ The action, labeled "Sync" with the Figma logo beside the word, SHALL fetch the 
 #### Scenario: Run record unreadable
 - **GIVEN** the displayed run's record is missing or unreadable
 - **WHEN** the user clicks "Sync"
-- **THEN** no run starts and a message tells the user to use "New page"
+- **THEN** no run starts and a message tells the user to use "New critique"
 
 #### Scenario: Sync does not change the form
 - **GIVEN** a sync ran for a page other than the last-used one
-- **WHEN** the user later clicks "New page"
+- **WHEN** the user later clicks "New critique"
 - **THEN** the URL input holds the last page URL entered on the form, not the synced page
 
 ### Requirement: Confirm before a sync discards unsent work
@@ -487,3 +486,26 @@ The Critique screen SHALL show each frame image as the run's clean PNG with its 
 - **GIVEN** the run's pin data contains a pin whose number is not a positive whole number or whose position is not a finite number
 - **WHEN** the critique is shown
 - **THEN** that pin is not drawn, no markup from the pin data is inserted, and the other pins are drawn
+
+### Requirement: Critique form over a displayed critique
+The "New critique" action (the + beside Critiques in the sidebar) SHALL show the page input form in place of the displayed critique and its toolbar, with a "Back to critique" control that returns to the critique that was displayed. A run started from the form SHALL replace the displayed critique when it succeeds.
+
+#### Scenario: Open the form
+- **GIVEN** a critique is displayed
+- **WHEN** the user clicks "New critique"
+- **THEN** the page input form is shown with a "Back to critique" control in place of the toolbar
+
+#### Scenario: Back to Comments
+- **GIVEN** the form was opened with "New critique" over a displayed critique
+- **WHEN** the user clicks "Back to critique"
+- **THEN** the previously displayed critique and its toolbar are shown again and nothing was fetched
+
+#### Scenario: Run from the form replaces the critique
+- **GIVEN** the form was opened with "New critique" over a displayed critique and a page URL and run name are entered
+- **WHEN** the user clicks "Get critique" and the run succeeds
+- **THEN** the new run's critique is displayed
+
+#### Scenario: Failed run keeps the form
+- **GIVEN** the form was opened with "New critique" over a displayed critique
+- **WHEN** a run started from it fails
+- **THEN** the error is shown, the form keeps what the user entered, and "Back to critique" still returns to the earlier critique
